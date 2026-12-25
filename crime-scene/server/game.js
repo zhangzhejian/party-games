@@ -357,7 +357,7 @@ export class Game {
     const s = this.solution;
     const ok = target === s.murderer && means === s.means && clue === s.clue;
     seat.badge = false;
-    this.log.push({ by: p.id, target, means, clue, ok });
+    this.log.push({ k: "accuse", by: p.id, target, means, clue, ok }); // 没刷新的旧页面靠 k 认出这是指认
     if (ok) {
       this.solvedBy = p.id;
       this.speech = null;

@@ -26,7 +26,7 @@ let token = read("sessionStorage", TOKEN);
 let force = Boolean(token);
 if (!token) token = read("localStorage", TOKEN);
 
-let ws = null, openedAt = 0, tries = 0, retry = 0, lastSeen = 0, errorTimer = 0;
+let ws = null, openedAt = 0, tries = 0, retry = 0, lastSeen = 0, errorTimer = 0, boot = null;
 
 export const send = (m) => { if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m)); };
 
@@ -56,6 +56,11 @@ function open() {
 
 function receive(m) {
   if (m.t === "pong") return;
+  if (m.t === "boot") {
+    if (boot && m.id !== boot) location.reload(); // 服务器重启过，可能换了新版，整页重新加载
+    boot = m.id;
+    return;
+  }
   net.status = "online";
   if (m.t === "joined") return remember(m.token);
   if (m.t === "state") Object.assign(net, { state: m, door: null, at: Date.now() });

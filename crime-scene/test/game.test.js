@@ -245,7 +245,7 @@ test("指认：每人一次，错了只公布不对，没机会的人不能再�
   assert.ok(x.g.seat(good.id).badge, "被拒绝的请求不消耗机会");
   x.ok(good, "accuse", wrong);
   assert.equal(x.g.phase, "investigate");
-  assert.deepEqual(x.g.publicView().log.at(-1), { by: good.id, ...wrong, ok: false });
+  assert.deepEqual(x.g.publicView().log.at(-1), { k: "accuse", by: good.id, ...wrong, ok: false });
   x.no(good, "accuse", x.truth);
 });
 

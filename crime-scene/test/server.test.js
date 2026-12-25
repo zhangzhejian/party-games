@@ -1,5 +1,6 @@
 // 起真实服务器，用真实 WebSocket 客户端走完整局
 import assert from "node:assert/strict";
+import { once } from "node:events";
 import { request } from "node:http";
 import { test } from "node:test";
 import { WebSocket } from "ws";
@@ -142,6 +143,22 @@ test("一名主持人加六名玩家走完整局，中途有人断线重连", as
   await host.until((s) => s.phase === "over");
   await host.act("toLobby", {}, (s) => s.phase === "lobby");
   assert.equal(host.state.people.length, 7);
+});
+
+test("启动编号：同一次启动不变，重启后不同，页面靠它决定要不要重新加载", async () => {
+  const boot = async (p) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${p}`);
+    const [raw] = await once(ws, "message");
+    ws.close();
+    return JSON.parse(raw);
+  };
+  const first = await boot(port);
+  assert.equal(first.t, "boot");
+  assert.deepEqual(await boot(port), first);
+  const other = createApp();
+  await new Promise((resolve) => other.http.listen(0, "127.0.0.1", resolve));
+  assert.notEqual((await boot(other.http.address().port)).id, first.id);
+  await other.close();
 });
 
 test("服务器不认识的凭证回到门口；非法消息不影响服务器", async () => {

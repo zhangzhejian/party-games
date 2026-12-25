@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { networkInterfaces } from "node:os";
@@ -62,6 +63,7 @@ export function createApp(game = new Game(), aiOptions = {}) {
   const clients = new Map(); // ws -> { person, busy }；person 为空表示还在门口
   const send = (ws, m) => ws.readyState === 1 && ws.send(JSON.stringify(m));
   const urls = () => lanUrls(http.address().port);
+  const boot = randomUUID(); // 这次启动的编号，页面靠它发现服务器重启过
   const ai = new AiHost(game, () => broadcast(), aiOptions);
 
   /** 还没加入的人看到的内容。busy 是这台设备上次用过、但正在别处使用的座位。 */
@@ -120,6 +122,7 @@ export function createApp(game = new Game(), aiOptions = {}) {
   wss.on("connection", (ws) => {
     const c = { person: null, busy: null };
     clients.set(ws, c);
+    send(ws, { t: "boot", id: boot });
     ws.alive = true;
     ws.on("pong", () => { ws.alive = true; });
     ws.on("error", () => {});
