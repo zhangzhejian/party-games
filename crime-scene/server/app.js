@@ -5,7 +5,8 @@ import { extname, join, normalize, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import qrcode from "qrcode-generator";
 import { WebSocketServer } from "ws";
-import { Game } from "./game.js";
+import { AiHost } from "./ai.js";
+import { AI, Game } from "./game.js";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const PUBLIC = join(root, "public");
@@ -55,23 +56,26 @@ async function serve(req, res) {
   }
 }
 
-export function createApp(game = new Game()) {
+export function createApp(game = new Game(), aiOptions = {}) {
   const http = createServer(serve);
   const wss = new WebSocketServer({ server: http, maxPayload: 4096 });
   const clients = new Map(); // ws -> { person, busy }；person 为空表示还在门口
   const send = (ws, m) => ws.readyState === 1 && ws.send(JSON.stringify(m));
   const urls = () => lanUrls(http.address().port);
+  const ai = new AiHost(game, () => broadcast(), aiOptions);
 
   /** 还没加入的人看到的内容。busy 是这台设备上次用过、但正在别处使用的座位。 */
   const door = (busy) => ({
     t: "door", phase: game.phase, lan: urls(),
     host: game.people.get(game.hostId)?.name ?? null,
     hostOnline: game.people.get(game.hostId)?.online ?? false,
-    count: game.people.size,
+    count: game.people.size - (game.people.has(AI) ? 1 : 0),
+    aiReady: game.aiReady,
     busy: busy && game.people.has(busy.id) ? busy.name : null,
   });
 
   function broadcast() {
+    ai.poke();
     const shared = game.publicView();
     if (game.phase === "lobby") shared.lan = urls();
     for (const [ws, c] of clients) {
@@ -143,10 +147,11 @@ export function createApp(game = new Game()) {
 
   const close = () => new Promise((resolve) => {
     clearInterval(heartbeat);
+    ai.stop();
     const open = [...clients.keys()];
     clients.clear(); // 先清空，断开时就不会再广播
     open.forEach((ws) => ws.terminate());
     http.close(resolve);
   });
-  return { http, game, close };
+  return { http, game, ai, close };
 }

@@ -29,17 +29,19 @@ function lobby(n, seed = 1) {
   const ok = (p, t, m = {}) => assert.equal(g.act(p, { t, ...m }), undefined, `${t} 应该成功`);
   const no = (p, t, m = {}) => assert.equal(typeof g.act(p, { t, ...m }), "string", `${t} 应该被拒绝`);
   const who = (role) => people.find((p) => g.seat(p.id)?.role === role);
-  return { g, clock, host, people, ok, no, who };
+  /** 凶手从自己的牌里选第 m 张手段、第 c 张线索 */
+  const choose = (m = 0, c = 0) => {
+    const killer = who("murderer"), s = g.seat(killer.id);
+    ok(killer, "choose", { means: s.means[m], clue: s.clues[c] });
+  };
+  return { g, clock, host, people, ok, no, who, choose };
 }
 
-/** 所有人选好牌，进入第 1 轮 */
+/** 凶手选好牌，进入第 1 轮 */
 function investigate(n, seed) {
   const x = lobby(n, seed);
   x.ok(x.host, "start");
-  for (const p of x.people) {
-    const s = x.g.seat(p.id);
-    x.ok(p, "choose", { means: s.means[1], clue: s.clues[2] });
-  }
+  x.choose(1, 2);
   assert.equal(x.g.phase, "investigate");
   x.truth = { target: x.g.solution.murderer, means: x.g.solution.means, clue: x.g.solution.clue };
   x.placeAll = () => {
@@ -142,27 +144,30 @@ test("各人只能看到自己该知道的内容", () => {
       assert.deepEqual(host, { role: "host", murderer: killer.id, accomplice: helper.id, witness: witness.id, solution });
     };
     check();
-    for (const p of x.people) {
-      const s = x.g.seat(p.id);
-      x.ok(p, "choose", { means: s.means[0], clue: s.clues[0] });
-      check();
-    }
+    x.choose();
+    check();
     assert.equal(x.g.phase, "investigate");
   }
 });
 
-test("选牌：只能选自己的，选完不能改，凶手选的才是答案", () => {
+test("选牌：大家的牌都亮着，提示板还没抽；只有凶手能选，选完就开始第 1 轮", () => {
   const x = lobby(5);
   x.ok(x.host, "start");
-  const [a, b] = x.people;
   const own = (p, i = 0) => ({ means: x.g.seat(p.id).means[i], clue: x.g.seat(p.id).clues[i] });
-  x.no(a, "choose", own(b));
-  x.no(x.host, "choose", own(a));
-  x.ok(a, "choose", own(a));
-  x.no(a, "choose", own(a, 1));
-  for (const p of x.people.slice(1)) x.ok(p, "choose", own(p, 3));
   const killer = x.who("murderer");
-  assert.deepEqual(x.g.solution, { murderer: killer.id, ...own(killer, killer === a ? 0 : 3) });
+  const others = x.people.filter((p) => p !== killer);
+  for (const p of x.people) {
+    const v = x.g.view(p);
+    assert.deepEqual(v.players.map((s) => [s.means.length, s.clues.length]), Array(5).fill([HAND, HAND]));
+    assert.deepEqual(v.boards, []);
+  }
+  for (const p of [...others, x.host]) x.no(p, "choose", own(p === x.host ? killer : p));
+  x.no(killer, "choose", own(others[0]));
+  assert.equal(x.g.phase, "crime");
+  x.ok(killer, "choose", own(killer, 3));
+  assert.deepEqual(x.g.solution, { murderer: killer.id, ...own(killer, 3) });
+  assert.deepEqual([x.g.phase, x.g.round, x.g.boards.length], ["investigate", 1, 6]);
+  x.no(killer, "choose", own(killer, 1));
 });
 
 test("放标记：只有主持人能放，放下不能改，按顺序编号", () => {
@@ -181,21 +186,25 @@ test("放标记：只有主持人能放，放下不能改，按顺序编号", ()
   assert.deepEqual([shown[1].options[shown[1].pick], shown[1].no], ["天台", 2]);
 });
 
-test("三轮流程：发言轮换、连点保护、换板，最后没人指中则凶手方赢", () => {
+test("三轮流程：发言轮换、连点保护、每轮加一块板，最后没人指中则凶手方赢", () => {
   const x = investigate(4);
   const starters = [];
+  let before;
+  const copy = (v) => JSON.parse(JSON.stringify(v));
   x.placeAll();
   for (let round = 1; round <= ROUNDS; round++) {
     assert.equal(x.g.round, round);
+    assert.equal(x.g.boards.length, 5 + round);
     if (round > 1) {
-      assert.ok(x.g.incoming && x.g.placing);
+      assert.deepEqual(x.g.boards.slice(0, -1), before, "前面的板和标记都留着");
+      assert.equal(new Set(x.g.boards.map((b) => b.title)).size, 5 + round, "新加的板不和前面重复");
+      assert.ok(x.g.placing);
       x.no(x.host, "talk");
-      x.no(x.host, "swap", { board: 0, option: 0 });
-      x.no(x.host, "swap", { board: 1, option: 0 });
-      const title = x.g.incoming.title;
-      x.ok(x.host, "swap", { board: round, option: 4 });
-      assert.deepEqual([x.g.boards[round].title, x.g.boards[round].no], [title, 5 + round]);
+      x.no(x.people[0], "mark", { board: 4 + round, option: 4 });
+      x.ok(x.host, "mark", { board: 4 + round, option: 4 });
+      assert.deepEqual([x.g.boards[4 + round].pick, x.g.boards[4 + round].no], [4, 5 + round]);
     }
+    before = copy(x.g.boards);
     x.no(x.host, "nextRound");
     x.ok(x.host, "talk");
     starters.push(x.g.speech.order[0]);
@@ -208,7 +217,6 @@ test("三轮流程：发言轮换、连点保护、换板，最后没人指中�
   }
   assert.equal(new Set(starters).size, 3);
   assert.deepEqual(x.g.result, { winner: "evil", reason: "rounds" });
-  assert.equal(x.g.publicView().log.filter((l) => l.k === "removed").length, 2);
 });
 
 test("发言计时用本局设置的秒数，主持人可以跳过发言", () => {
@@ -216,7 +224,7 @@ test("发言计时用本局设置的秒数，主持人可以跳过发言", () =>
   x.ok(x.host, "set", { seconds: 60 });
   x.no(x.people[0], "set", { seconds: 30 });
   x.ok(x.host, "start");
-  for (const p of x.people) x.ok(p, "choose", { means: x.g.seat(p.id).means[0], clue: x.g.seat(p.id).clues[0] });
+  x.choose();
   x.ok(x.host, "mark", { board: 1, place: 0, option: 0 });
   for (const board of [0, 2, 3, 4, 5]) x.ok(x.host, "mark", { board, option: 0 });
   x.ok(x.host, "talk");
@@ -237,7 +245,7 @@ test("指认：每人一次，错了只公布不对，没机会的人不能再�
   assert.ok(x.g.seat(good.id).badge, "被拒绝的请求不消耗机会");
   x.ok(good, "accuse", wrong);
   assert.equal(x.g.phase, "investigate");
-  assert.deepEqual(x.g.publicView().log.at(-1), { k: "accuse", by: good.id, ...wrong, ok: false });
+  assert.deepEqual(x.g.publicView().log.at(-1), { by: good.id, ...wrong, ok: false });
   x.no(good, "accuse", x.truth);
 });
 
@@ -371,7 +379,7 @@ test("名字去空白、截断、重名加数字", () => {
 
 test("乱发请求不会让服务器出错，也不会让非主持人推进流程", () => {
   const junk = [undefined, null, -1, 0, 1, 2, 5, 99, 1.5, "0", "length", "__proto__", "constructor", {}, [], true, NaN, POISON];
-  const actions = ["takeHost", "dropHost", "watch", "set", "kick", "leave", "start", "choose", "mark", "swap", "talk", "nextSpeaker",
+  const actions = ["takeHost", "dropHost", "watch", "set", "kick", "leave", "start", "choose", "mark", "talk", "nextSpeaker",
     "endTalk", "nextRound", "accuse", "hunt", "skipHunt", "toLobby", "constructor", "finish", "reset", "__proto__", undefined];
   const rnd = seeded(7);
   const pick = (list) => list[Math.floor(rnd() * list.length)];

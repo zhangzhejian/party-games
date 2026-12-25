@@ -103,6 +103,7 @@ test("一名主持人加六名玩家走完整局，中途有人断线重连", as
   await host.act("start", {}, (s) => s.phase === "crime");
   for (const c of players) {
     await c.until((s) => s.phase === "crime");
+    if (c.state.secret.role !== "murderer") continue;
     const me = c.state.players.find((p) => p.id === c.state.me.id);
     c.send("choose", { means: me.means[2], clue: me.clues[1] });
   }

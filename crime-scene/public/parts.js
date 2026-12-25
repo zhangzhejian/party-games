@@ -4,6 +4,8 @@ import { html, useEffect, useLayoutEffect, useState } from "/lib/htm.js";
 export const ROLE = { host: "主持人", murderer: "凶手", accomplice: "帮凶", witness: "目击者", investigator: "调查员" };
 
 export const isHost = (s) => s.me.id === s.hostId;
+/** 能不能推进流程：主持人能；AI 主持时，在场的玩家都能 */
+export const steers = (s) => isHost(s) || Boolean(s.ai && (s.phase === "lobby" ? !s.me.watch : mine(s)));
 export const mine = (s) => s.players.find((p) => p.id === s.me.id);
 export const nameOf = (s, id) => [...s.players, ...s.people].find((p) => p.id === id)?.name ?? "";
 
@@ -102,28 +104,30 @@ export const Pair = ({ means, clue }) => html`<span class="pair">
   <span class="card clue"><${Picture} name=${clue} /><span><small>线索</small>${clue}</span></span>
 </span>`;
 
-export function Suspects({ s, answer }) {
+/** 选牌阶段自己的牌排在最前面。给了 onPick 就能从自己的牌里选。 */
+export function Suspects({ s, answer, pick, onPick, children }) {
+  const me = (p) => p.id === s.me.id;
+  const players = s.phase === "crime" ? [...s.players].sort((a, b) => me(b) - me(a)) : s.players;
   return html`<section class="suspects" aria-label="所有玩家的牌">
-    ${s.players.map((p) => html`<article key=${p.id} class="paper suspect">
+    ${players.map((p) => html`<article key=${p.id} class="paper suspect">
       <h3>
         ${p.name}
-        ${p.id === s.me.id && html`<small>你</small>`}
+        ${me(p) && html`<small>你</small>`}
         ${!p.badge && html`<small>已指认过</small>`}
         ${!p.online && html`<small>掉线</small>`}
       </h3>
-      <${Hand} p=${p} answer=${answer?.murderer === p.id ? answer : null} />
+      <${Hand} p=${p} pick=${pick} onPick=${me(p) ? onPick : null} answer=${answer?.murderer === p.id ? answer : null} />
     </article>`)}
+    ${children}
   </section>`;
 }
 
-/** 已经公开、但不在提示板上的信息：指错的组合，和被换下的提示板 */
+/** 已经公开、但不在提示板上的信息：每次指认的组合和对错 */
 export function Record({ s }) {
   if (!s.log.length) return null;
   return html`<section class="record" aria-label="已公开的记录">
     <ul>
-      ${s.log.map((l) => l.k === "accuse"
-        ? html`<li><b>${nameOf(s, l.by)}</b>指认<b>${nameOf(s, l.target)}</b>：${l.means} + ${l.clue}，${l.ok ? "指中" : "不对"}</li>`
-        : html`<li>${l.no} 号标记「${l.title}：${l.option}」已换下</li>`)}
+      ${s.log.map((l) => html`<li><b>${nameOf(s, l.by)}</b>指认<b>${nameOf(s, l.target)}</b>：${l.means} + ${l.clue}，${l.ok ? "指中" : "不对"}</li>`)}
     </ul>
   </section>`;
 }
@@ -133,8 +137,8 @@ export function Record({ s }) {
 /** 按住才显示，松手就遮住，防旁边的人看到。没按住时内容不在页面里。 */
 export function Peek({ label, sealed, onSeen, children }) {
   const [on, setOn] = useState(false);
-  const show = (e) => { e.preventDefault(); setOn(true); onSeen?.(); };
-  const hide = () => setOn(false);
+  const show = (e) => { e.preventDefault(); setOn(true); };
+  const hide = () => { setOn(false); if (on) onSeen?.(); };
   return html`<div class="peek">
     <div class=${on ? "secret on" : "secret"}>${on ? children : sealed}</div>
     <button type="button" class="ghost hold" aria-pressed=${on}
@@ -151,21 +155,21 @@ export function Secret({ s }) {
   const choosing = s.phase === "crime";
   const who = (id) => html`<b>${nameOf(s, id)}</b>`;
   const cards = x.solution && html`<b class="means">${x.solution.means}</b>和<b class="clue">${x.solution.clue}</b>`;
-  const cover = choosing && html`<p>你也要选两张牌，只是打掩护，不影响结果。</p>`;
+  const wait = choosing && html`<p>你不用选牌，先看看大家的牌。</p>`;
   const text = {
     murderer: () => html`
-      <p>${choosing && !x.solution ? "你选的两张牌就是真相。" : html`你选的是${cards}。`}撑到调查结束没人指中，你就赢。</p>
+      <p>${choosing ? "先看看大家的牌，再从自己的牌里选一张手段、一张线索，它们就是真相。" : html`你选的是${cards}。`}撑到调查结束没人指中，你就赢。</p>
       ${x.accomplice && html`<p>帮凶是${who(x.accomplice)}。</p>`}
       ${s.roster.includes("witness") && html`<p>就算被指中，认出目击者还能翻盘。</p>`}`,
     accomplice: () => html`
       <p>凶手是${who(x.murderer)}，${cards ? html`选的是${cards}` : "还没选好牌"}。</p>
-      <p>帮凶手把大家带偏，凶手赢你就赢。</p>${cover}`,
+      <p>帮凶手把大家带偏，凶手赢你就赢。</p>${wait}`,
     witness: () => html`
       <p>凶手和帮凶是${who(x.suspects[0])}和${who(x.suspects[1])}，但你不知道谁是凶手。</p>
-      <p>悄悄引导大家。被凶手认出来，调查方就输了。</p>${cover}`,
+      <p>悄悄引导大家。被凶手认出来，调查方就输了。</p>${wait}`,
     investigator: () => html`
       <p>根据提示找出凶手，还有凶手选的手段和线索。</p>
-      <p>你只有 1 次指认机会。</p>${cover}`,
+      <p>你只有 1 次指认机会。</p>${wait}`,
   }[x.role];
   return html`<h2>你是${ROLE[x.role]}</h2>${text()}`;
 }

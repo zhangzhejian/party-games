@@ -1,7 +1,7 @@
 import { html, render, useEffect, useRef, useState } from "/lib/htm.js";
 import { join, net, onChange, savedName, send, takeBack } from "./net.js";
-import { Board, Countdown, Hand, Invite, Pair, Peek, ROLE, Record, Secret, Suspects, Tent, byMark, isHost, mine, nameOf, useFit, useWide } from "./parts.js";
-import { Answer, Cast, HostBar, Marking, StepButton, Swapping } from "./host.js";
+import { Board, Countdown, Hand, Invite, Pair, Peek, ROLE, Record, Secret, Suspects, Tent, byMark, isHost, mine, nameOf, steers, useFit, useWide } from "./parts.js";
+import { Answer, Cast, HostBar, Marking, StepButton, Steps } from "./host.js";
 
 // ---------- 门口 ----------
 
@@ -35,8 +35,8 @@ function Door({ d }) {
         <button class=${d.busy ? "ghost" : "primary"}>加入游戏</button>
       </div>
       <p class="dim">${!lobby ? "这一局已经开始。现在加入先旁观，下一局再上桌。"
-        : needHost ? "还没有主持人。需要 1 名主持人和 3 到 11 名玩家。"
-        : `主持人是${d.host}，已有 ${d.count} 人在场。`}</p>
+        : needHost ? `还没有主持人。需要 1 名主持人和 3 到 11 名玩家。${d.aiReady ? "人不够时，进大厅后可以让 AI 主持。" : ""}`
+        : `主持人：${d.host}。已有 ${d.count} 人在场。`}</p>
       <button type="button" class="link" onClick=${() => enter("watch")}>只看公共画面，适合投到电视上</button>
     </form>
     <${Invite} lan=${d.lan} />
@@ -47,7 +47,7 @@ function Door({ d }) {
 
 function Lobby({ s }) {
   const host = s.people.find((p) => p.id === s.hostId);
-  const hosting = isHost(s);
+  const hosting = isHost(s), steering = steers(s);
   const { min, max, extras } = s.limits;
   const seated = s.people.filter((p) => p.id !== s.hostId && !p.watch);
   const n = seated.filter((p) => p.online).length;
@@ -58,11 +58,20 @@ function Lobby({ s }) {
   return html`<main class="lobby">
     <section class="people">
       <h1>大厅</h1>
-      ${host
+      ${s.ai
+        ? html`<p class="lead">主持人：<b>AI</b>。它知道真相，只会在提示板上放标记，听不到你们说话。</p>`
+        : host
         ? html`<p class="lead">主持人：<b>${host.name}</b>${hosting ? "（你）" : ""}${host.online ? "" : "（掉线）"}</p>`
         : html`<p class="lead">还没有主持人。主持人不参加猜凶手，负责给提示和推进流程。</p>`}
-      ${!hosting && !host?.online && html`<button type="button" class="primary" onClick=${() => send({ t: "takeHost" })}>我来主持</button>`}
-      ${hosting && html`<button type="button" class="link" onClick=${() => send({ t: "dropHost" })}>换别人主持</button>`}
+      ${!hosting && !host?.online && html`<div class="actions">
+        <button type="button" class="primary" onClick=${() => send({ t: "takeHost" })}>我来主持</button>
+        ${s.aiReady && html`<button type="button" class="ghost" onClick=${() => send({ t: "aiHost" })}>让 AI 主持</button>`}
+      </div>`}
+      ${(hosting || s.ai) && html`<div class="actions">
+        ${hosting && html`<button type="button" class="link" onClick=${() => send({ t: "dropHost" })}>换别人主持</button>`}
+        ${hosting && s.aiReady && html`<button type="button" class="link" onClick=${() => send({ t: "aiHost" })}>让 AI 主持，我也来玩</button>`}
+        ${s.ai && html`<button type="button" class="link" onClick=${() => send({ t: "takeHost" })}>不用 AI，我来主持</button>`}
+      </div>`}
 
       <h2>玩家 ${n} 人</h2>
       ${seated.length === 0 && html`<p class="dim">还没有玩家。让大家扫码加入。</p>`}
@@ -77,7 +86,7 @@ function Lobby({ s }) {
       </ul>
 
       ${n >= min && n <= max && html`<p>这局的身份：${roster}。</p>`}
-      ${hosting && html`<fieldset>
+      ${steering && html`<fieldset>
         <legend>本局设置</legend>
         <label class="toggle"><input type="checkbox" checked=${n >= extras && s.settings.accomplice} disabled=${n < extras}
           onChange=${(e) => set({ accomplice: e.target.checked })} /><span><b>帮凶</b>知道凶手是谁，帮凶手打掩护</span></label>
@@ -90,15 +99,15 @@ function Lobby({ s }) {
         </div>
       </fieldset>`}
 
-      ${hosting
+      ${steering
         ? html`<button type="button" class="primary wide" disabled=${n < min || n > max} onClick=${() => send({ t: "start" })}>
             ${n < min ? `还差 ${min - n} 名玩家` : n > max ? `最多 ${max} 名玩家，请多出来的人改旁观` : "开始这一局"}
           </button>`
-        : html`<p class="dim">${host ? "人齐后由主持人开始。" : "有人主持后才能开始。"}</p>
-          <div class="actions">
-            <button type="button" class="link" onClick=${() => send({ t: "watch", on: !s.me.watch })}>${s.me.watch ? "我也要玩" : "这局只旁观"}</button>
-            <button type="button" class="link" onClick=${() => send({ t: "leave" })}>退出</button>
-          </div>`}
+        : html`<p class="dim">${s.ai ? "人齐后由玩家开始。" : host ? "人齐后由主持人开始。" : "有人主持后才能开始。"}</p>`}
+      ${!hosting && html`<div class="actions">
+        <button type="button" class="link" onClick=${() => send({ t: "watch", on: !s.me.watch })}>${s.me.watch ? "我也要玩" : "这局只旁观"}</button>
+        <button type="button" class="link" onClick=${() => send({ t: "leave" })}>退出</button>
+      </div>`}
     </section>
     <${Invite} lan=${s.lan} />
   </main>`;
@@ -107,9 +116,11 @@ function Lobby({ s }) {
 // ---------- 对局 ----------
 
 function statusOf(s) {
-  if (s.phase === "crime") return `大家正在选牌，${s.players.filter((p) => p.ready).length}/${s.players.length} 人选好`;
-  if (s.incoming) return `主持人正在换上新提示板「${s.incoming.title}」`;
-  if (s.placing) return `主持人正在放标记，${s.boards.filter((b) => b.pick !== null).length}/${s.boards.length}`;
+  if (s.phase === "crime") return "凶手正在选牌";
+  if (s.ai?.stuck) return "AI 主持人没有响应";
+  if (s.placing && s.round > 1) return `${s.ai ? "AI " : ""}主持人正在给新提示板「${s.boards[s.boards.length - 1].title}」放标记`;
+  if (s.placing && s.ai && !s.marks) return "AI 主持人正在看现场，大约要 10 秒";
+  if (s.placing) return `${s.ai ? "AI " : ""}主持人正在放标记，${s.boards.filter((b) => b.pick !== null).length}/${s.boards.length}`;
   if (s.speech) {
     const id = s.speech.order[s.speech.i];
     return html`${id === s.me.id ? "轮到你发言" : html`<b>${nameOf(s, id)}</b> 正在发言`} <${Countdown} left=${s.speech.left} at=${net.at} />`;
@@ -122,43 +133,43 @@ function Top({ s }) {
   return html`<header class="top">
     <strong>${s.phase === "crime" ? "案发当晚" : html`第 ${s.round} 轮<small>共 ${s.rounds} 轮</small>`}</strong>
     <p aria-live="polite">${statusOf(s)}</p>
-    ${isHost(s) && html`<${StepButton} kind="link" label="结束本局" ask="确定结束？" m=${{ t: "toLobby" }} />`}
+    ${(isHost(s) || (s.phase === "crime" && steers(s))) && html`<${Quit} />`}
   </header>`;
 }
+
+const Quit = () => html`<${StepButton} kind="link" label="结束本局" ask="确定结束？" m=${{ t: "toLobby" }} />`;
 
 function Crime({ s }) {
   const me = mine(s);
   const [seen, setSeen] = useState(false);
   const [pick, setPick] = useState({ means: null, clue: null });
   if (isHost(s)) return html`<main class="crime"><${Top} s=${s} /><${Cast} s=${s} /><${HostBar} s=${s} /></main>`;
-  if (!me || me.ready) {
-    return html`<main class="table">
-      <section class="evidence"><${Top} s=${s} /><p class="lead">${me ? "你选好了。" : ""}等其他人选牌，可以先看看大家的牌。</p></section>
-      <${Suspects} s=${s} />
-      ${me && html`<${PlayerBar} s=${s} />`}
-    </main>`;
-  }
-  const ready = seen && pick.means && pick.clue;
-  return html`<main class="crime">
-    <${Top} s=${s} />
-    <${Peek} label=${seen ? "按住再看一次" : "按住这里，看你的身份"} onSeen=${() => setSeen(true)}
-      sealed=${html`<p>你的身份在这里<br />别让旁边的人看到</p>`}><${Secret} s=${s} /><//>
-    <section class="paper choose">
-      <h2>从你的牌里选一张手段、一张线索</h2>
-      <p>每个人都要选，这样旁边的人看不出谁是凶手。</p>
-      <${Hand} p=${me} pick=${pick} onPick=${seen ? setPick : null} />
+  const choosing = s.secret?.role === "murderer";
+  const ready = pick.means && pick.clue;
+  return html`<main class="table">
+    <section class="evidence">
+      <${Top} s=${s} />
+      ${me && !seen
+        ? html`<${Peek} label="按住这里，看你的身份" onSeen=${() => setSeen(true)}
+            sealed=${html`<p>你的身份在这里<br />别让旁边的人看到</p>`}><${Secret} s=${s} /><//>`
+        : html`<p class="lead">先看看大家的牌，别看旁边的屏幕。只有凶手选牌，选好就开始第 1 轮。</p>`}
     </section>
-    <footer class="bar"><button type="button" class="primary wide" disabled=${!ready} onClick=${() => send({ t: "choose", ...pick })}>
-      ${!seen ? "先看身份" : ready ? `确认选${pick.means}和${pick.clue}` : "各选一张"}
-    </button></footer>
+    <${Suspects} s=${s} pick=${pick} onPick=${seen && choosing ? setPick : null} />
+    ${me && seen && html`<${PlayerBar} s=${s}>
+      <button type="button" class="primary" disabled=${!ready} onClick=${() => send({ t: "choose", ...pick })}>
+        ${!choosing ? "等凶手选牌" : ready ? `确认选${pick.means}和${pick.clue}` : "各选一张"}
+      </button>
+    <//>`}
   </main>`;
 }
 
-function PlayerBar({ s, onAccuse }) {
+function PlayerBar({ s, onAccuse, children }) {
   const me = mine(s);
-  return html`<footer class="bar">
+  return html`<footer class=${s.ai ? "bar shared" : "bar"}>
+    ${s.ai && s.phase === "investigate" && html`<${Steps} s=${s} />`}
     <${Peek} label="按住看身份"><${Secret} s=${s} /><//>
     ${onAccuse && html`<button type="button" class="primary" disabled=${!me.badge} onClick=${onAccuse}>${me.badge ? "指认凶手" : "已经指认过了"}</button>`}
+    ${children}
   </footer>`;
 }
 
@@ -203,7 +214,6 @@ function Investigate({ s }) {
       ${hosting ? html`
         <${Top} s=${s} />
         <${Answer} s=${s} hidden=${covered} onToggle=${() => setCovered(!covered)} />
-        ${s.incoming && html`<${Swapping} s=${s} />`}
         <${Marking} s=${s} />` : html`
         <div class=${full ? "clues full" : "clues"}>
           <${Top} s=${s} />
@@ -212,7 +222,9 @@ function Investigate({ s }) {
         </div>`}
       <${Record} s=${s} />
     </section>
-    <${Suspects} s=${s} answer=${hosting && !covered ? { murderer: s.secret.murderer, ...s.secret.solution } : null} />
+    <${Suspects} s=${s} answer=${hosting && !covered ? { murderer: s.secret.murderer, ...s.secret.solution } : null}>
+      ${s.ai && mine(s) && html`<${Quit} />`}
+    <//>
     ${hosting && html`<${HostBar} s=${s} />`}
     ${mine(s) && html`<${PlayerBar} s=${s} onAccuse=${() => setAccusing(true)} />`}
     ${accusing && mine(s)?.badge && html`<${Accuse} s=${s} onClose=${() => setAccusing(false)} />`}
@@ -242,8 +254,11 @@ function Hunt({ s }) {
           <button type="button" class="primary wide" disabled=${!target} onClick=${() => send({ t: "hunt", target })}>
             ${target ? `${nameOf(s, target)}是目击者` : "选一个人"}
           </button>
+          ${s.ai && html`<${StepButton} kind="link" label="不指了，认输" ask="确定认输？" m=${{ t: "skipHunt" }} />`}
         </section>`
-      : html`<p>等${killer}指出谁是目击者。指对了，凶手方翻盘；指错了，调查方获胜。</p>`}
+      : html`<p>等${killer}指出谁是目击者。指对了，凶手方翻盘；指错了，调查方获胜。</p>
+        ${s.ai && mine(s) && !s.players.find((p) => p.id === s.truth.murderer).online
+          && html`<${StepButton} kind="ghost" label=${`${killer}掉线了，不等了`} ask="确定不等了？" m=${{ t: "skipHunt" }} />`}`}
     ${isHost(s) && html`<${HostBar} s=${s} />`}
     ${mine(s) && x?.role !== "murderer" && html`<${PlayerBar} s=${s} />`}
   </main>`;
@@ -270,7 +285,14 @@ function Over({ s }) {
       </ul>
       <${Record} s=${s} />
     </div>
-    ${isHost(s) ? html`<${HostBar} s=${s} />` : html`<p class="dim">等主持人带大家回大厅，再开下一局。</p>`}
+    ${s.result.whys.length > 0 && html`<section class="whys">
+      <h2>AI 主持人是这么想的</h2>
+      <ul>${s.result.whys.map((w) => html`<li key=${w.no}><${Tent} no=${w.no} /><p><b>${w.title}：${w.word}</b><small>${w.why}</small></p></li>`)}</ul>
+    </section>`}
+    ${isHost(s) ? html`<${HostBar} s=${s} />`
+      : !s.ai ? html`<p class="dim">等主持人带大家回大厅，再开下一局。</p>`
+      : steers(s) ? html`<footer class="bar"><${StepButton} kind="primary" label="回大厅，再来一局" m=${{ t: "toLobby" }} /></footer>`
+      : html`<p class="dim">等玩家回大厅，再开下一局。</p>`}
   </main>`;
 }
 
@@ -278,7 +300,7 @@ function Over({ s }) {
 
 /** 有人指认时，所有人同时看到结果 */
 function Verdict({ s }) {
-  const hits = s.log.filter((l) => l.k === "accuse");
+  const hits = s.log;
   const seen = useRef(hits.length); // 重连回来不重播
   const [show, setShow] = useState(null);
   useEffect(() => {
@@ -317,6 +339,7 @@ const SCREENS = { lobby: Lobby, crime: Crime, investigate: Investigate, hunt: Hu
 function App() {
   const { status, state: s, door, error } = net;
   useFit(useWide() && Boolean(s?.me.watch), s);
+  useEffect(() => window.scrollTo(0, 0), [s?.phase]); // 换画面时从顶部看起，不留在上一个画面滚到的位置
   if (status === "replaced") {
     return html`<main class="ending"><h1>在别处打开了</h1><p class="lead">你的座位正在另一个页面使用。</p>
       <button type="button" class="primary" onClick=${takeBack}>回到这里继续</button></main>`;

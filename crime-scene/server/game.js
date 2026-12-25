@@ -11,13 +11,14 @@ export const HOST_GRACE = 20_000; // 主持人掉线多久后，玩家可以自�
 const SEAT_GRACE = 60_000; // 不在对局里的人掉线多久后移出
 const EMPTY_GRACE = 5 * 60_000; // 对局里的人全部掉线多久后，自动结束这一局
 const SCENES = 4; // 开局的随机提示板数量
-const PLACE = 1; // boards 的顺序：0 死因，1 案发地点，2 起是可以换掉的随机提示板
+export const AI = "ai"; // AI 主持人在 people 里的 id
+export const PLACE = 1; // boards 的顺序：0 死因，1 案发地点，2 起是随机提示板
 
 const NOT_NOW = "现在不能这样操作";
 const ACTIONS = new Set([
   "takeHost", "dropHost", "watch", "set", "kick", "leave", "start",
-  "choose", "mark", "swap", "talk", "nextSpeaker", "endTalk", "nextRound",
-  "accuse", "hunt", "skipHunt", "toLobby",
+  "choose", "mark", "talk", "nextSpeaker", "endTalk", "nextRound",
+  "accuse", "hunt", "skipHunt", "toLobby", "aiHost", "aiRetry",
 ]);
 
 const isEvil = (role) => role === "murderer" || role === "accomplice";
@@ -37,6 +38,7 @@ export class Game {
     this.hostId = null;
     this.settings = { accomplice: true, witness: true, seconds: 30 };
     this.piles = {};
+    this.aiReady = false; // 这台电脑上有没有能当主持人的命令行工具
     this.reset();
   }
 
@@ -47,14 +49,16 @@ export class Game {
     this.solution = null; // { murderer, means, clue }
     this.solvedBy = null;
     this.boards = [];
-    this.upcoming = []; // 后两轮要用的提示板
-    this.incoming = null; // 已抽出、等主持人放上桌的提示板
+    this.upcoming = []; // 后两轮要加的提示板
     this.marks = 0;
     this.speech = null; // { order, i, endsAt }
     this.spoken = false;
-    this.log = [];
+    this.log = []; // 每次指认
     this.huntedId = null; // 凶手指出的“目击者”
     this.result = null; // { winner, reason }
+    this.aiStuck = false; // AI 主持人没给出能用的提示，等玩家按重试
+    this.whys = []; // AI 主持人放每个标记的理由，公布真相后才给大家看
+    this.done = new Set(); // AI 主持的最后一轮里，决定不再指认的人
   }
 
   // ---------- 进出 ----------
@@ -94,7 +98,7 @@ export class Game {
   /** 定时清理：局内的人都走了就结束这一局，不在局内又掉线太久的人移出。有变化时返回 true。 */
   sweep() {
     const away = (p, ms) => !p.online && this.now() - p.offlineAt >= ms;
-    const people = [...this.people.values()];
+    const people = [...this.people.values()].filter((p) => p.id !== AI);
     const deserted = this.phase !== "lobby" && people.filter((p) => this.inGame(p)).every((p) => away(p, EMPTY_GRACE));
     if (deserted) this.reset();
     const gone = people.filter((p) => !this.inGame(p) && away(p, SEAT_GRACE));
@@ -123,14 +127,44 @@ export class Game {
     if (this.phase !== phase) return NOT_NOW;
   }
 
+  get aiHosting() {
+    return this.hostId === AI;
+  }
+
+  /** 推进流程的操作：主持人能做；AI 不按按钮，所以 AI 主持时在场的玩家都能做 */
+  steer(p, phase) {
+    const shared = this.aiHosting && (this.phase === "lobby" ? !p.watch : Boolean(this.seat(p.id)));
+    if (p.id !== this.hostId && !shared) return "只有主持人能操作";
+    if (this.phase !== phase) return NOT_NOW;
+  }
+
   // ---------- 大厅 ----------
 
   takeHost(p) {
     if (this.phase !== "lobby") return NOT_NOW;
     const host = this.people.get(this.hostId);
-    if (host?.online && host !== p) return `${host.name}已经是主持人了`;
+    if (host?.online && host !== p && !this.aiHosting) return `${host.name}已经是主持人了`;
+    this.people.delete(AI);
     this.hostId = p.id;
     p.watch = false;
+  }
+
+  /** 让 AI 主持。有真人主持人在线时，要由主持人自己交出来。 */
+  aiHost(p) {
+    if (this.phase !== "lobby") return NOT_NOW;
+    if (!this.aiReady) return "启动游戏的电脑上没有找到 Claude Code 或 Codex";
+    const host = this.people.get(this.hostId);
+    if (host?.online && host !== p) return `${host.name}已经是主持人了`;
+    this.people.set(AI, { id: AI, token: randomUUID(), name: "AI", online: true, offlineAt: 0, watch: false });
+    this.hostId = AI;
+  }
+
+  /** AI 主持人没响应时，让它再想一次 */
+  aiRetry(p) {
+    const no = this.steer(p, "investigate");
+    if (no) return no;
+    if (!this.aiStuck) return NOT_NOW;
+    this.aiStuck = false;
   }
 
   dropHost(p) {
@@ -145,7 +179,7 @@ export class Game {
   }
 
   set(p, { accomplice, witness, seconds }) {
-    const no = this.hostOnly(p, "lobby");
+    const no = this.steer(p, "lobby");
     if (no) return no;
     const s = this.settings;
     if (typeof accomplice === "boolean") s.accomplice = accomplice;
@@ -182,7 +216,7 @@ export class Game {
   }
 
   start(p) {
-    const no = this.hostOnly(p, "lobby");
+    const no = this.steer(p, "lobby");
     if (no) return no;
     const people = this.candidates();
     if (people.length < MIN_PLAYERS) return `除主持人外至少要 ${MIN_PLAYERS} 人`;
@@ -197,7 +231,7 @@ export class Game {
       id: x.id, role: roles[i],
       means: means.slice(i * HAND, (i + 1) * HAND),
       clues: clues.slice(i * HAND, (i + 1) * HAND),
-      ready: false, badge: true, // badge：还有没有指认机会
+      badge: true, // 还有没有指认机会
     }));
     this.phase = "crime";
   }
@@ -221,14 +255,13 @@ export class Game {
 
   // ---------- 选牌 ----------
 
-  /** 所有人都要选两张牌，旁边的人就看不出谁是凶手；只有凶手选的算数 */
+  /** 只有凶手选牌。这时所有人的牌都亮着，提示板还没抽；选完就开始第 1 轮。 */
   choose(p, { means, clue }) {
     const seat = this.seat(p.id);
-    if (this.phase !== "crime" || !seat || seat.ready) return NOT_NOW;
+    if (this.phase !== "crime" || seat?.role !== "murderer") return NOT_NOW;
     if (!seat.means.includes(means) || !seat.clues.includes(clue)) return "只能从自己的牌里选";
-    seat.ready = true;
-    if (seat.role === "murderer") this.solution = { murderer: p.id, means, clue };
-    if (this.players.every((s) => s.ready)) this.openCase();
+    this.solution = { murderer: p.id, means, clue };
+    this.openCase();
   }
 
   openCase() {
@@ -244,10 +277,10 @@ export class Game {
 
   /** 主持人还有标记没放完 */
   get placing() {
-    return Boolean(this.incoming) || this.boards.some((b) => b.pick === null);
+    return this.boards.some((b) => b.pick === null);
   }
 
-  /** 第 1 轮：在一块提示板上放标记。放下后不能改。案发地点要同时说明选用哪一块。 */
+  /** 在一块提示板上放标记。放下后不能改。案发地点要同时说明选用哪一块。 */
   mark(p, { board, option, place }) {
     const no = this.hostOnly(p, "investigate");
     if (no) return no;
@@ -260,20 +293,8 @@ export class Game {
     Object.assign(b, { options, pick: option, no: ++this.marks });
   }
 
-  /** 第 2、3 轮：用新提示板换掉一块随机提示板，并放上标记 */
-  swap(p, { board, option }) {
-    const no = this.hostOnly(p, "investigate");
-    if (no) return no;
-    if (!this.incoming || !inRange(this.boards, board) || !inRange(this.incoming.options, option)) return NOT_NOW;
-    if (board <= PLACE) return "死因和案发地点不能换掉";
-    const old = this.boards[board];
-    this.log.push({ k: "removed", no: old.no, title: old.title, option: old.options[old.pick] });
-    this.boards[board] = { ...this.incoming, pick: option, no: ++this.marks };
-    this.incoming = null;
-  }
-
   talk(p) {
-    const no = this.hostOnly(p, "investigate");
+    const no = this.steer(p, "investigate");
     if (no) return no;
     if (this.placing || this.speech || this.spoken) return NOT_NOW;
     const ids = this.players.map((s) => s.id);
@@ -288,7 +309,7 @@ export class Game {
 
   /** i 是主持人点按钮时正在发言的序号，用来挡掉连点 */
   nextSpeaker(p, { i }) {
-    const no = this.hostOnly(p, "investigate");
+    const no = this.steer(p, "investigate");
     if (no) return no;
     if (!this.speech || i !== this.speech.i) return NOT_NOW;
     if (++this.speech.i < this.speech.order.length) return this.startClock();
@@ -298,7 +319,7 @@ export class Game {
 
   /** 跳过或提前结束轮流发言 */
   endTalk(p) {
-    const no = this.hostOnly(p, "investigate");
+    const no = this.steer(p, "investigate");
     if (no) return no;
     if (this.placing || this.spoken) return NOT_NOW;
     this.speech = null;
@@ -306,13 +327,22 @@ export class Game {
   }
 
   nextRound(p) {
-    const no = this.hostOnly(p, "investigate");
+    const no = this.steer(p, "investigate");
     if (no) return no;
     if (!this.spoken) return NOT_NOW;
-    if (this.round === ROUNDS) return this.finish("evil", "rounds");
+    if (this.round === ROUNDS) {
+      if (this.aiHosting && !this.agreed(p)) return;
+      return this.finish("evil", "rounds");
+    }
     this.round++;
     this.spoken = false;
-    this.incoming = this.upcoming.shift();
+    this.boards.push({ ...this.upcoming.shift(), pick: null, no: null }); // 旧的都留着，只多一块新的
+  }
+
+  /** AI 主持时没有中立的人来收尾：还能指认、又在线的人都同意了才公布，免得凶手抢先结束 */
+  agreed(p) {
+    this.done.add(p.id);
+    return !this.players.some((s) => s.badge && !this.done.has(s.id) && this.people.get(s.id)?.online);
   }
 
   /** 调查期间任何人随时可以指认，每局一次；凶手和帮凶也可以，用来迷惑别人 */
@@ -327,7 +357,7 @@ export class Game {
     const s = this.solution;
     const ok = target === s.murderer && means === s.means && clue === s.clue;
     seat.badge = false;
-    this.log.push({ k: "accuse", by: p.id, target, means, clue, ok });
+    this.log.push({ by: p.id, target, means, clue, ok });
     if (ok) {
       this.solvedBy = p.id;
       this.speech = null;
@@ -349,24 +379,25 @@ export class Game {
     else this.finish("good", "missed");
   }
 
-  /** 凶手放弃，或掉线回不来时，由主持人结束 */
+  /** 凶手放弃，或掉线回不来时，由主持人结束。AI 主持时凶手自己放弃；凶手掉线了，其他玩家才能结束。 */
   skipHunt(p) {
-    const no = this.hostOnly(p, "hunt");
+    const no = this.steer(p, "hunt");
     if (no) return no;
+    const killer = this.solution.murderer;
+    if (this.aiHosting && p.id !== killer && this.people.get(killer)?.online) return "等凶手自己决定";
     this.finish("good", "skipped");
   }
 
   finish(winner, reason) {
     this.phase = "over";
     this.speech = null;
-    this.incoming = null;
     this.result = { winner, reason };
   }
 
-  /** 结束本局回到大厅。主持人随时可以；主持人掉线太久时，玩家也可以，主持人的位置随之空出。 */
+  /** 结束本局回到大厅。主持人随时可以，AI 主持时玩家也可以；主持人掉线太久时，玩家也可以，主持人的位置随之空出。 */
   toLobby(p) {
     if (this.phase === "lobby") return NOT_NOW;
-    if (p.id !== this.hostId) {
+    if (p.id !== this.hostId && !(this.aiHosting && this.seat(p.id))) {
       const away = this.hostAway();
       if (!this.seat(p.id) || away === null || away < HOST_GRACE) return "只有主持人能操作";
       this.hostId = null;
@@ -392,12 +423,13 @@ export class Game {
       phase: this.phase, round: this.round, rounds: ROUNDS,
       hostId: this.hostId, hostAway: this.hostAway(), hostGrace: HOST_GRACE,
       people: [...this.people.values()].map(({ id, name, online, watch }) => ({ id, name, online, watch })),
+      ai: this.aiHosting ? { stuck: this.aiStuck, done: [...this.done] } : null, aiReady: this.aiReady,
       settings: this.settings,
       limits: { min: MIN_PLAYERS, max: MAX_PLAYERS, extras: EXTRAS_FROM },
       roster: this.roles(lobby ? this.candidates().length : this.players.length),
-      players: this.players.map(({ id, means, clues, ready, badge }) =>
-        ({ id, name: info(id).name, online: info(id).online, means, clues, ready, badge })),
-      boards: this.boards, incoming: this.incoming, placing: this.placing, marks: this.marks,
+      players: this.players.map(({ id, means, clues, badge }) =>
+        ({ id, name: info(id).name, online: info(id).online, means, clues, badge })),
+      boards: this.boards, placing: this.placing, marks: this.marks,
       speech: this.speech && { order: this.speech.order, i: this.speech.i, left: this.speech.endsAt - this.now() },
       spoken: this.spoken,
       log: this.log,
@@ -405,6 +437,7 @@ export class Game {
       result: this.result && {
         ...this.result,
         hunted: this.huntedId,
+        whys: this.whys,
         roles: Object.fromEntries(this.players.map((s) => [s.id, s.role])),
       },
     };

@@ -113,6 +113,12 @@ button:disabled { cursor: default; }
 .hint span { font-size: .75rem; color: var(--chalk-dim); }
 .hint strong { font-size: 1rem; font-weight: 600; }
 .hint .empty ~ strong { color: var(--chalk-dim); font-weight: 400; font-size: .9rem; }
+/* 很窄的手机：标记和字小一点，8 块板也不会把牌挤没 */
+@media (max-width: 359px) {
+  .hint { column-gap: .25rem; }
+  .hint .tent { width: 1.5rem; height: 1.28rem; }
+  .hint strong { font-size: .9rem; }
+}
 
 .boards { display: grid; gap: .6rem; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); }
 .board { background: var(--mat-deep); border-radius: .375rem; padding: .6rem; display: grid; gap: .45rem; align-content: start; }
@@ -161,7 +167,6 @@ button:disabled { cursor: default; }
 .answer b.means { color: var(--means); }
 .answer b.clue { color: var(--clue); }
 
-.swap { display: grid; gap: .6rem; padding-bottom: .75rem; border-bottom: 1px solid var(--line); }
 .choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: .5rem; }
 .choices button { min-height: 3rem; padding: .35rem .5rem; font-weight: 600; box-shadow: inset 0 0 0 1px var(--chalk-dim); }
 .choices button small { display: block; color: var(--chalk-dim); }
@@ -176,6 +181,12 @@ button:disabled { cursor: default; }
 .host-bar { flex-direction: column; gap: .5rem; }
 .cue { line-height: 1.4; }
 .cue small { display: block; color: var(--chalk-dim); }
+/* AI 主持时玩家底栏多出来的一行：推进流程的按钮 */
+.bar.shared { flex-wrap: wrap; }
+.bar > .steps { flex: 1 0 100%; }
+div.steps { display: flex; gap: .75rem; }
+.steps > * { flex: 1; }
+p.steps { text-align: center; color: var(--chalk-dim); }
 .host-bar .actions { flex-wrap: nowrap; }
 .host-bar .actions .primary { flex: 2 1 0; }
 .host-bar .actions .ghost { flex: 1 1 0; }
@@ -193,13 +204,11 @@ button:disabled { cursor: default; }
   min-height: 12rem; padding: 1rem; box-shadow: 0 0 0 100vmax rgb(8 22 19 / .7);
 }
 
-.crime > .peek { gap: .6rem; }
-.crime > .peek .secret { min-height: 13rem; padding: 1rem; display: flex; flex-direction: column; justify-content: center; }
-.crime > .peek .secret:not(.on) {
+.evidence > .peek { gap: .6rem; margin: .5rem var(--gutter) 0; }
+.evidence > .peek .secret { min-height: 13rem; padding: 1rem; display: flex; flex-direction: column; justify-content: center; }
+.evidence > .peek .secret:not(.on) {
   text-align: center; color: var(--chalk-dim); background: repeating-linear-gradient(-45deg, var(--mat-deep) 0 .75rem, #173a33 .75rem 1.5rem);
 }
-.choose { display: grid; gap: .5rem; }
-.choose > p { color: var(--ink-dim); font-size: .95rem; }
 .cast { display: grid; gap: .5rem; }
 .cast li { display: grid; grid-template-columns: 1fr 1fr auto; gap: .5rem; padding: .4rem 0; border-bottom: 1px solid var(--paper-dim); }
 
@@ -270,6 +279,9 @@ legend { padding: 0 .35rem; color: var(--chalk-dim); font-size: .9rem; }
 .roles li { display: flex; justify-content: space-between; padding: .4rem 0; }
 .roles li + li { border-top: 1px solid var(--paper-dim); }
 .ending .record { padding: 0; }
+.whys ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: .6rem 1.5rem; }
+.whys li { display: flex; gap: .6rem; align-items: center; }
+.whys small { display: block; color: var(--chalk-dim); }
 
 .banner { position: sticky; top: 0; z-index: 15; padding: .5rem var(--gutter); background: var(--tent); color: var(--ink); text-align: center; }
 .toast { position: fixed; z-index: 30; left: 50%; top: calc(1rem + env(safe-area-inset-top)); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 2rem); padding: .7rem 1rem; border-radius: .375rem; background: var(--ink); color: #fff; box-shadow: 0 .5rem 1.5rem rgb(0 0 0 / .4); }
@@ -293,6 +305,7 @@ legend { padding: 0 .35rem; color: var(--chalk-dim); font-size: .9rem; }
   .clues, .clues.full { position: static; background: none; padding: 0; border: 0; }
   .clues .board { background: var(--mat-deep); }
   .evidence > .top, .evidence > .lead { padding: 0 0 .75rem; }
+  .evidence > .peek { margin: 0; }
   .record { padding: .75rem 0 0; }
   .suspects { grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr)); gap: .75rem; overflow: auto; }
   .bar { grid-column: 1 / -1; }
@@ -300,6 +313,9 @@ legend { padding: 0 .35rem; color: var(--chalk-dim); font-size: .9rem; }
   .reveal { grid-template-columns: 2fr 3fr; gap: 2.5rem; align-items: start; }
   .table > .bar:not(.host-bar), .ending > .bar:not(.host-bar) { justify-content: flex-end; }
   .table > .bar:not(.host-bar) > *, .ending > .bar:not(.host-bar) > * { flex: 0 0 16rem; }
+  .table > .bar:not(.host-bar) > .steps { flex: 1 1 auto; justify-content: flex-end; }
+  .bar.shared { flex-wrap: nowrap; }
+  .steps > * { flex: 0 1 14rem; }
   .bar .secret.on { left: auto; right: 0; }
   .host-bar { flex-direction: row; align-items: center; }
   .host-bar .actions { flex: 0 1 30rem; }
