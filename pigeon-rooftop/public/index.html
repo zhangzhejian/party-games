@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>天台伪鸽</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐦</text></svg>">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"/three/three.module.js"}}</script>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="binoc" class="hidden"></div>
+<div id="hurt"></div>
+
+<div id="hud" class="hidden">
+  <div id="clock"><b id="time"></b><span id="phase"></span></div>
+  <div id="agents"><header>剩余特工</header><div><span id="faces"></span><b id="alive"></b></div></div>
+  <div id="feed"></div>
+  <div id="cross"></div>
+  <div id="toast"></div>
+  <div id="revealed" class="hidden">已暴露</div>
+  <div id="bottom">
+    <div id="bars"><i id="hp"></i><i id="stamina"></i></div>
+    <div id="slot">左轮<small>1</small></div>
+    <div id="ammo"></div>
+  </div>
+  <div id="keys">
+    <div><kbd>WASD</kbd>走路</div><div><kbd>Shift</kbd>跑（可疑）</div><div><kbd>空格</kbd>飞</div><div><kbd>X</kbd>翻滚</div>
+    <div><kbd>E</kbd>啄米</div><div><kbd>F</kbd>梳毛</div><div><kbd>C</kbd>振翅</div>
+    <div><kbd>右键</kbd>望远镜 / 瞄准</div><div><kbd>1</kbd>拔枪 / 收枪</div><div><kbd>左键</kbd>开枪</div><div><kbd>H</kbd>隐藏提示</div>
+  </div>
+  <div id="spectate" class="hidden"></div>
+</div>
+
+<div id="menu">
+  <section class="card">
+    <h1>天台伪鸽</h1>
+    <p class="sub">混进鸽群，找出其他伪鸽，活到最后。</p>
+    <form id="join">
+      <input id="name" maxlength="12" placeholder="你的代号" autocomplete="off">
+      <button>上天台</button>
+    </form>
+    <div id="lobby" class="hidden">
+      <div id="result"></div>
+      <h2>天台上的人 <span id="count"></span></h2>
+      <ul id="players"></ul>
+      <div id="settings">
+        <label>特工总数（不足由 AI 补）<output id="fillOut"></output><input id="fill" type="range" min="2" max="12"></label>
+        <label>平民鸽数量<output id="civOut"></output><input id="civ" type="range" min="10" max="60" step="5"></label>
+      </div>
+      <button id="start">开始</button>
+      <p id="wait" class="sub"></p>
+    </div>
+    <p id="status" class="sub"></p>
+  </section>
+</div>
+<div id="resume" class="hidden">点击画面开始操控</div>
+<script type="module" src="main.js"></script>
+</body>
+</html>
