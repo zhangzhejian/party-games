@@ -1,0 +1,15 @@
+Call the built-in image_gen tool exactly once. Do not run shell commands, do not read or write other files. Two images are attached. IMAGE 1 is the layout sheet: six flat-coloured square landscape tiles (3 columns, 2 rows) separated by white gaps. IMAGE 2 only shows the painting style to match (line work, houses, stone walls, grass, road, colours); its layout must be ignored. Pass both as reference images and generate ONE finished illustration, landscape 1536x1024, that repaints the layout sheet, IMAGE 1, in the style of IMAGE 2.
+
+KEEP THE LAYOUT EXACTLY: same six squares at the same positions and sizes with the same plain white gaps between them; inside each square keep the exact course and width of every cream road, the exact outline of every city (ochre area) and its brown wall line, and the position of every building, tower and tree. Every road must reach the edge of its square at exactly the same point as in the layout. Do not add, move, join or remove roads, walls or cities. Do not add houses that are not in the layout. Green areas stay open meadow.
+
+IMPORTANT FOR THE CITIES: the ochre ground must stay clearly visible as open sandy, lightly cobbled ground between and around the houses, exactly as in the layout, and it must run plain and unbroken to every edge of the square that the city touches. No house, tower or wall may be cut off by an edge of a square there.
+
+STYLE: hand-painted medieval countryside for a classic tile-laying board game, ink and gouache on paper, seen from high above at a slight angle, warm sunlight from the upper left, fine dark-brown ink outlines, crisp detail, rich but natural colours.
+- Meadow: fresh light yellow-green grass with soft brush texture and tiny darker tufts. Dark green dots are small round trees and bushes. Plain near the edges.
+- Road: pale, almost white chalk track with thin brown ink edges, about the same width everywhere.
+- City: warm ochre-tan ground with streets and squares left open; tight clusters of small medieval houses, touching and overlapping as in the layout, orange-red tiled gable roofs, cream or half-timbered walls; a church where the layout has one. The brown line is a sandy stone city wall with battlements; the little turrets on it are round wall towers with conical orange roofs. A larger block on the wall where a road arrives is a stone gatehouse.
+- Where roads meet in open country: a tiny village of cottages around the crossing with a round stone well in the middle.
+- Large sandstone building with a tall tower: an abbey, seen at the same slight angle as the houses: church with orange roof and bell tower, low courtyard wall, small green garden.
+- Yellow cones are haystacks; a single house in the meadow is a farm cottage with a small fence.
+- Quartered blue and white shield: paint it as a flat heraldic shield lying on the city ground, same size, same place, upright.
+No text, no letters, no numbers, no people, no animals, no frames, no rounded corners, no shadows on the white gaps, no water.
