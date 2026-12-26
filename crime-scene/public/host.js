@@ -7,7 +7,7 @@ const PLACE = 1; // 案发地点在提示板里的位置，开局时有 4 块可
 
 /** 主持人可以照着念的话 */
 function cue(s) {
-  if (s.phase === "crime") return "按住屏幕看自己的身份，再看看大家的牌。凶手选一张手段、一张线索，其他人不用选。都别看旁边的屏幕。";
+  if (s.phase === "crime") return "按住屏幕看自己的身份，再看看大家的牌。每个人都选一张手段、一张线索，只有凶手选的算数。都别看旁边的屏幕。";
   if (s.phase === "hunt") return "凶手落网了，但还能翻盘：请指出谁是目击者，可以和帮凶商量。";
   if (s.phase === "over") return "真相公布。下一局想换人主持，回大厅后就能换。";
   if (s.placing && s.round > 1) return `第 ${s.round} 轮，多了一块新提示板「${s.boards[s.boards.length - 1].title}」，前面的都还算数。`;
@@ -20,7 +20,7 @@ function cue(s) {
 
 /** 当前这一步的主按钮，以及可选的次要按钮 */
 function flow(s) {
-  if (s.phase === "crime") return { label: "等凶手选牌" };
+  if (s.phase === "crime") return { label: `等大家选牌，还差 ${s.secret.waiting.length} 人` };
   if (s.phase === "hunt") return { label: "等凶手指出目击者", alt: ["凶手放弃", { t: "skipHunt" }] };
   if (s.phase === "over") return { label: "回大厅，准备下一局", m: { t: "toLobby" } };
   if (s.placing) return { label: `还有 ${s.boards.filter((b) => b.pick === null).length} 块没放标记` };
@@ -136,7 +136,7 @@ export function Marking({ s }) {
     </ul>`;
 }
 
-/** 选牌阶段：谁是什么身份 */
+/** 选牌阶段：谁是什么身份、谁还没选好 */
 export function Cast({ s }) {
   const x = s.secret;
   const role = (id) => ["murderer", "accomplice", "witness"].find((r) => x[r] === id) ?? "investigator";
@@ -146,9 +146,11 @@ export function Cast({ s }) {
       ${s.players.map((p) => html`<li key=${p.id}>
         <b>${p.name}</b>
         <span class=${role(p.id) === "murderer" ? "clue" : ""}>${ROLE[role(p.id)]}</span>
-        <span class="dim">${!p.online && "掉线"}</span>
+        <span class="dim">${!x.waiting.includes(p.id) ? "选好了" : p.online ? "还没选" : "掉线，还没选"}</span>
       </li>`)}
     </ul>
-    <p>凶手还没选好牌，选好后自动开始第 1 轮。</p>
+    <p>${x.solution
+      ? html`凶手选了<b class="means">${x.solution.means}</b>和<b class="clue">${x.solution.clue}</b>。`
+      : "凶手还没选好牌。"}所有人选好后自动开始第 1 轮。</p>
   </section>`;
 }

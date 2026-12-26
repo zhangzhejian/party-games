@@ -29,8 +29,7 @@ function table(n, tools) {
   const no = (p, t, m) => assert.equal(typeof act(p, t, m), "string", `${t} 应该被拒绝`);
   const deal = () => {
     ok(people[0], "start");
-    const { id, means, clues } = g.players.find((s) => s.role === "murderer");
-    ok(g.people.get(id), "choose", { means: means[0], clue: clues[0] });
+    for (const { id, means, clues } of g.players) ok(g.people.get(id), "choose", { means: means[0], clue: clues[0] });
   };
   ai.use(Object.keys(ai.tools));
   return { g, ai, clock, people, asked, ok, no, deal, who: (role) => people.find((p) => g.seat(p.id).role === role) };

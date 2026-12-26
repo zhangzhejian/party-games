@@ -231,6 +231,7 @@ export class Game {
       id: x.id, role: roles[i],
       means: means.slice(i * HAND, (i + 1) * HAND),
       clues: clues.slice(i * HAND, (i + 1) * HAND),
+      ready: false, // 选好牌了没有
       badge: true, // 还有没有指认机会
     }));
     this.phase = "crime";
@@ -255,13 +256,17 @@ export class Game {
 
   // ---------- 选牌 ----------
 
-  /** 只有凶手选牌。这时所有人的牌都亮着，提示板还没抽；选完就开始第 1 轮。 */
+  /**
+   * 每个人都要选，旁边的人就看不出谁是凶手；只有凶手选的算数。都选好了才开始第 1 轮。
+   * 这时所有人的牌都亮着，提示板还没抽。
+   */
   choose(p, { means, clue }) {
     const seat = this.seat(p.id);
-    if (this.phase !== "crime" || seat?.role !== "murderer") return NOT_NOW;
+    if (this.phase !== "crime" || !seat || seat.ready) return NOT_NOW;
     if (!seat.means.includes(means) || !seat.clues.includes(clue)) return "只能从自己的牌里选";
-    this.solution = { murderer: p.id, means, clue };
-    this.openCase();
+    seat.ready = true;
+    if (seat.role === "murderer") this.solution = { murderer: p.id, means, clue };
+    if (this.players.every((s) => s.ready)) this.openCase();
   }
 
   openCase() {
@@ -443,22 +448,24 @@ export class Game {
     };
   }
 
-  /** 只有本人能看到的部分 */
+  /** 只有本人能看到的部分。谁选好了牌也放在这里，只有本人和主持人知道：凶手往往选得慢，公开了会露馅。 */
   secretView(p) {
     if (this.phase === "lobby") return null;
     const holder = (role) => this.players.find((s) => s.role === role)?.id ?? null;
     const [murderer, accomplice, witness] = ["murderer", "accomplice", "witness"].map(holder);
     if (p.id === this.hostId) {
       const choosePlace = this.phase === "investigate" && this.boards[PLACE].pick === null;
-      return { role: "host", murderer, accomplice, witness, solution: this.solution, places: choosePlace ? PLACES : null };
+      const waiting = this.players.filter((s) => !s.ready).map((s) => s.id);
+      return { role: "host", murderer, accomplice, witness, solution: this.solution, waiting, places: choosePlace ? PLACES : null };
     }
-    const role = this.seat(p.id)?.role;
-    if (!role) return null;
-    if (role === "murderer") return { role, accomplice, solution: this.solution };
-    if (role === "accomplice") return { role, murderer, solution: this.solution };
+    const seat = this.seat(p.id);
+    if (!seat) return null;
+    const { role, ready } = seat;
+    if (role === "murderer") return { role, ready, accomplice, solution: this.solution };
+    if (role === "accomplice") return { role, ready, murderer, solution: this.solution };
     // 按座位顺序给出两个人，不透露谁是凶手
-    if (role === "witness") return { role, suspects: this.players.filter((s) => isEvil(s.role)).map((s) => s.id) };
-    return { role };
+    if (role === "witness") return { role, ready, suspects: this.players.filter((s) => isEvil(s.role)).map((s) => s.id) };
+    return { role, ready };
   }
 
   view(p, shared = this.publicView()) {

@@ -30,6 +30,7 @@ class Client {
       this.got.push(m);
       if (m.t === "state") this.state = m;
       if (m.t === "joined") this.token = m.token;
+      if (m.t === "boot") this.boot = m.id;
       this.waiting = this.waiting.filter(({ ok, resolve }) => !ok(m) || resolve(m));
     });
   }
@@ -50,7 +51,7 @@ class Client {
   async join(name, as) {
     await this.hello();
     const reply = this.next((x) => x.t === "state");
-    this.send("join", { name, as });
+    this.send("join", { name, as, boot: this.boot });
     return reply;
   }
   /** 等到自己看到的牌局满足条件。各连接的消息到达顺序没有保证，所以每个客户端各等各的。 */
@@ -93,7 +94,7 @@ test("一名主持人加六名玩家走完整局，中途有人断线重连", as
   const rival = new Client();
   await rival.hello();
   const refused = rival.next((m) => m.t === "error");
-  rival.send("join", { name: "抢主持", as: "host" });
+  rival.send("join", { name: "抢主持", as: "host", boot: rival.boot });
   assert.match((await refused).text, /玩家身份/);
   const left = rival.next((m) => m.t === "door");
   rival.send("leave");
@@ -104,7 +105,6 @@ test("一名主持人加六名玩家走完整局，中途有人断线重连", as
   await host.act("start", {}, (s) => s.phase === "crime");
   for (const c of players) {
     await c.until((s) => s.phase === "crime");
-    if (c.state.secret.role !== "murderer") continue;
     const me = c.state.players.find((p) => p.id === c.state.me.id);
     c.send("choose", { means: me.means[2], clue: me.clues[1] });
   }
@@ -161,12 +161,23 @@ test("启动编号：同一次启动不变，重启后不同，页面靠它决�
   await other.close();
 });
 
+test("没刷新的旧页面不能加入，会提示刷新", async () => {
+  const c = new Client();
+  await c.hello();
+  for (const boot of [undefined, "上一次启动的编号"]) {
+    const refused = c.next((m) => m.t === "error" || m.t === "joined");
+    c.send("join", { name: "旧页面", boot });
+    assert.match((await refused).text, /刷新/);
+  }
+  c.ws.close();
+});
+
 test("服务器不认识的凭证回到门口；非法消息不影响服务器", async () => {
   const c = new Client();
   const door = await c.hello({ token: "过期的" });
   assert.deepEqual([door.t, door.busy], ["door", null]);
   for (const raw of ["", "{", "null", "[]", "1", '"x"', '{"t":"constructor"}', '{"t":"start"}',
-    '{"t":"join","name":{"toString":1,"valueOf":1}}']) c.ws.send(raw);
+    JSON.stringify({ t: "join", boot: c.boot, name: { toString: 1, valueOf: 1 } })]) c.ws.send(raw);
   const pong = c.next((m) => m.t === "pong");
   c.send("ping");
   await pong;

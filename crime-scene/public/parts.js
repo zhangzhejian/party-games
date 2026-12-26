@@ -155,21 +155,21 @@ export function Secret({ s }) {
   const choosing = s.phase === "crime";
   const who = (id) => html`<b>${nameOf(s, id)}</b>`;
   const cards = x.solution && html`<b class="means">${x.solution.means}</b>和<b class="clue">${x.solution.clue}</b>`;
-  const wait = choosing && html`<p>你不用选牌，先看看大家的牌。</p>`;
+  const cover = choosing && !x.ready && html`<p>你也要选两张牌，但不算数，只是让人看不出谁是凶手，所以别选得太快。</p>`;
   const text = {
     murderer: () => html`
-      <p>${choosing ? "先看看大家的牌，再从自己的牌里选一张手段、一张线索，它们就是真相。" : html`你选的是${cards}。`}撑到调查结束没人指中，你就赢。</p>
+      <p>${cards ? html`你选的是${cards}。` : "先看看大家的牌，再从自己的牌里选一张手段、一张线索，它们就是真相。"}撑到调查结束没人指中，你就赢。</p>
       ${x.accomplice && html`<p>帮凶是${who(x.accomplice)}。</p>`}
       ${s.roster.includes("witness") && html`<p>就算被指中，认出目击者还能翻盘。</p>`}`,
     accomplice: () => html`
       <p>凶手是${who(x.murderer)}，${cards ? html`选的是${cards}` : "还没选好牌"}。</p>
-      <p>帮凶手把大家带偏，凶手赢你就赢。</p>${wait}`,
+      <p>帮凶手把大家带偏，凶手赢你就赢。</p>${cover}`,
     witness: () => html`
       <p>凶手和帮凶是${who(x.suspects[0])}和${who(x.suspects[1])}，但你不知道谁是凶手。</p>
-      <p>悄悄引导大家。被凶手认出来，调查方就输了。</p>${wait}`,
+      <p>悄悄引导大家。被凶手认出来，调查方就输了。</p>${cover}`,
     investigator: () => html`
       <p>根据提示找出凶手，还有凶手选的手段和线索。</p>
-      <p>你只有 1 次指认机会。</p>${wait}`,
+      <p>你只有 1 次指认机会。</p>${cover}`,
   }[x.role];
   return html`<h2>你是${ROLE[x.role]}</h2>${text()}`;
 }

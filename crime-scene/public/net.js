@@ -79,7 +79,7 @@ function receive(m) {
 export const savedName = () => read("localStorage", NAME) ?? "";
 export function join(name, as) {
   write("localStorage", NAME, name);
-  send({ t: "join", name, as });
+  send({ t: "join", name, as, boot });
 }
 /** 从别的标签页或设备手里拿回座位 */
 export function takeBack() {

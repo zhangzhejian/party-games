@@ -29,15 +29,14 @@ function lobby(n, seed = 1) {
   const ok = (p, t, m = {}) => assert.equal(g.act(p, { t, ...m }), undefined, `${t} 应该成功`);
   const no = (p, t, m = {}) => assert.equal(typeof g.act(p, { t, ...m }), "string", `${t} 应该被拒绝`);
   const who = (role) => people.find((p) => g.seat(p.id)?.role === role);
-  /** 凶手从自己的牌里选第 m 张手段、第 c 张线索 */
+  /** 每个人都从自己的牌里选第 m 张手段、第 c 张线索 */
   const choose = (m = 0, c = 0) => {
-    const killer = who("murderer"), s = g.seat(killer.id);
-    ok(killer, "choose", { means: s.means[m], clue: s.clues[c] });
+    for (const { id, means, clues } of g.players) ok(g.people.get(id), "choose", { means: means[m], clue: clues[c] });
   };
   return { g, clock, host, people, ok, no, who, choose };
 }
 
-/** 凶手选好牌，进入第 1 轮 */
+/** 选好牌，进入第 1 轮 */
 function investigate(n, seed) {
   const x = lobby(n, seed);
   x.ok(x.host, "start");
@@ -131,26 +130,33 @@ test("各人只能看到自己该知道的内容", () => {
       assert.equal(open[0].truth, null);
       assert.equal(open[0].result, null);
       const text = JSON.stringify(open[0].players);
-      for (const word of ["role", "murderer", "accomplice", "witness"]) assert.ok(!text.includes(word));
+      for (const word of ["role", "murderer", "accomplice", "witness", "ready"]) assert.ok(!text.includes(word));
 
       const solution = x.g.solution;
-      assert.deepEqual(secrets.get(killer), { role: "murderer", accomplice: helper.id, solution });
-      assert.deepEqual(secrets.get(helper), { role: "accomplice", murderer: killer.id, solution });
+      const ready = (p) => x.g.seat(p.id).ready;
+      assert.deepEqual(secrets.get(killer), { role: "murderer", ready: ready(killer), accomplice: helper.id, solution });
+      assert.deepEqual(secrets.get(helper), { role: "accomplice", ready: ready(helper), murderer: killer.id, solution });
       const seated = x.g.players.map((s) => s.id).filter((id) => id === killer.id || id === helper.id);
-      assert.deepEqual(secrets.get(witness), { role: "witness", suspects: seated });
-      for (const p of others) assert.deepEqual(secrets.get(p), { role: "investigator" });
+      assert.deepEqual(secrets.get(witness), { role: "witness", ready: ready(witness), suspects: seated });
+      for (const p of others) assert.deepEqual(secrets.get(p), { role: "investigator", ready: ready(p) });
       assert.equal(secrets.get(tv), null);
       const { places, ...host } = secrets.get(x.host);
-      assert.deepEqual(host, { role: "host", murderer: killer.id, accomplice: helper.id, witness: witness.id, solution });
+      const waiting = x.people.filter((p) => !ready(p)).map((p) => p.id);
+      assert.deepEqual(host, { role: "host", murderer: killer.id, accomplice: helper.id, witness: witness.id, solution, waiting });
     };
     check();
-    x.choose();
-    check();
+    for (const p of x.people) {
+      const { means, clues } = x.g.seat(p.id);
+      const before = JSON.stringify(x.g.view(tv));
+      x.ok(p, "choose", { means: means[0], clue: clues[0] });
+      if (x.g.phase === "crime") assert.equal(JSON.stringify(x.g.view(tv)), before, "有人选好了，公共画面看不出来");
+      check();
+    }
     assert.equal(x.g.phase, "investigate");
   }
 });
 
-test("选牌：大家的牌都亮着，提示板还没抽；只有凶手能选，选完就开始第 1 轮", () => {
+test("选牌：大家的牌都亮着，提示板还没抽；每个人都要选，只有凶手选的算数，都选好才开始", () => {
   const x = lobby(5);
   x.ok(x.host, "start");
   const own = (p, i = 0) => ({ means: x.g.seat(p.id).means[i], clue: x.g.seat(p.id).clues[i] });
@@ -161,13 +167,20 @@ test("选牌：大家的牌都亮着，提示板还没抽；只有凶手能选�
     assert.deepEqual(v.players.map((s) => [s.means.length, s.clues.length]), Array(5).fill([HAND, HAND]));
     assert.deepEqual(v.boards, []);
   }
-  for (const p of [...others, x.host]) x.no(p, "choose", own(p === x.host ? killer : p));
+  x.no(x.host, "choose", own(killer));
   x.no(killer, "choose", own(others[0]));
-  assert.equal(x.g.phase, "crime");
+  x.ok(others[0], "choose", own(others[0]));
+  assert.equal(x.g.solution, null, "调查员选的不算数");
   x.ok(killer, "choose", own(killer, 3));
-  assert.deepEqual(x.g.solution, { murderer: killer.id, ...own(killer, 3) });
+  x.no(killer, "choose", own(killer, 1)); // 选好就不能改
+  const truth = { murderer: killer.id, ...own(killer, 3) };
+  for (const p of others.slice(1)) {
+    assert.deepEqual([x.g.phase, x.g.solution], ["crime", truth], "凶手选好了也要等其他人");
+    x.ok(p, "choose", own(p, 1));
+  }
   assert.deepEqual([x.g.phase, x.g.round, x.g.boards.length], ["investigate", 1, 6]);
-  x.no(killer, "choose", own(killer, 1));
+  assert.deepEqual(x.g.solution, truth);
+  x.no(others[0], "choose", own(others[0]));
 });
 
 test("放标记：只有主持人能放，放下不能改，按顺序编号", () => {

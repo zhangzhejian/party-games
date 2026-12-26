@@ -116,7 +116,7 @@ function Lobby({ s }) {
 // ---------- 对局 ----------
 
 function statusOf(s) {
-  if (s.phase === "crime") return "凶手正在选牌";
+  if (s.phase === "crime") return "大家正在选牌";
   if (s.ai?.stuck) return "AI 主持人没有响应";
   if (s.placing && s.round > 1) return `${s.ai ? "AI " : ""}主持人正在给新提示板「${s.boards[s.boards.length - 1].title}」放标记`;
   if (s.placing && s.ai && !s.marks) return "AI 主持人正在看现场，大约要 10 秒";
@@ -144,20 +144,20 @@ function Crime({ s }) {
   const [seen, setSeen] = useState(false);
   const [pick, setPick] = useState({ means: null, clue: null });
   if (isHost(s)) return html`<main class="crime"><${Top} s=${s} /><${Cast} s=${s} /><${HostBar} s=${s} /></main>`;
-  const choosing = s.secret?.role === "murderer";
+  const done = s.secret?.ready; // 自己选好了，在等别人
   const ready = pick.means && pick.clue;
   return html`<main class="table">
     <section class="evidence">
       <${Top} s=${s} />
-      ${me && !seen
+      ${me && !seen && !done
         ? html`<${Peek} label="按住这里，看你的身份" onSeen=${() => setSeen(true)}
             sealed=${html`<p>你的身份在这里<br />别让旁边的人看到</p>`}><${Secret} s=${s} /><//>`
-        : html`<p class="lead">先看看大家的牌，别看旁边的屏幕。只有凶手选牌，选好就开始第 1 轮。</p>`}
+        : html`<p class="lead">${done ? "你选好了。等所有人选好，就开始第 1 轮。" : "每个人都要选牌，只有凶手选的算数。先看看大家的牌，别看旁边的屏幕。"}</p>`}
     </section>
-    <${Suspects} s=${s} pick=${pick} onPick=${seen && choosing ? setPick : null} />
-    ${me && seen && html`<${PlayerBar} s=${s}>
-      <button type="button" class="primary" disabled=${!ready} onClick=${() => send({ t: "choose", ...pick })}>
-        ${!choosing ? "等凶手选牌" : ready ? `确认选${pick.means}和${pick.clue}` : "各选一张"}
+    <${Suspects} s=${s} pick=${pick} onPick=${seen && !done ? setPick : null} />
+    ${me && (seen || done) && html`<${PlayerBar} s=${s}>
+      <button type="button" class="primary" disabled=${done || !ready} onClick=${() => send({ t: "choose", ...pick })}>
+        ${done ? "等其他人选好" : ready ? `确认选${pick.means}和${pick.clue}` : "各选一张"}
       </button>
     <//>`}
   </main>`;

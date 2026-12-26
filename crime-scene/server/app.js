@@ -106,6 +106,7 @@ export function createApp(game = new Game(), aiOptions = {}) {
       return error ? send(ws, { t: "error", text: error }) : broadcast();
     }
     if (m.t === "join") {
+      if (m.boot !== boot) return send(ws, { t: "error", text: "页面有更新，刷新一下再加入" }); // 旧页面的操作和现在的规则对不上
       const person = game.join(m.name, m.as);
       sit(ws, c, person);
       if (m.as === "host" && game.hostId !== person.id) send(ws, { t: "error", text: "主持人已经有人了，你先以玩家身份加入" });
