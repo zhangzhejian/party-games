@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { DRAW_TIME, FIRE_COOLDOWN, K, MAG, STEP, angleDiff, cameraPos, newBody, stepBody } from "/shared/sim.js";
+import { DRAW_TIME, FIRE_COOLDOWN, K, MAG, STEP, angleDiff, cameraPos, newBody, stepBody } from "./shared/sim.js";
 import { Pigeon } from "./pigeon.js";
 import { buildWorld } from "./world.js";
 import { play, unlock } from "./audio.js";
@@ -27,7 +27,7 @@ const fx = [];
 
 // ---------- 网络 ----------
 function connect(name) {
-  ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}`);
+  ws = new WebSocket(new URL(".", location.href).href.replace("http", "ws"));
   ws.onopen = () => { $("status").textContent = ""; ws.send(JSON.stringify({ t: "join", name })); };
   ws.onmessage = (m) => {
     const d = JSON.parse(m.data);
@@ -396,16 +396,17 @@ function frame() {
 frame();
 
 // ---------- 菜单 ----------
-$("name").value = localStorage.getItem("pigeon-name") ?? "";
+$("name").value = localStorage.getItem("player.name") ?? "";
 $("join").addEventListener("submit", (e) => {
   e.preventDefault();
   unlock();
   const name = $("name").value.trim();
-  localStorage.setItem("pigeon-name", name);
+  localStorage.setItem("player.name", name);
   show($("join"), false);
   $("status").textContent = "正在连接…";
   connect(name);
 });
+show($("more"), location.pathname.length > 1); // 挂在游戏平台下面时才有别的游戏可去
 const pushSettings = () => send({ t: "set", fill: +$("fill").value, civilians: +$("civ").value });
 $("fill").addEventListener("input", pushSettings);
 $("civ").addEventListener("input", pushSettings);

@@ -44,6 +44,8 @@ kbd { display: inline-block; min-width: 42px; margin-right: 7px; padding: 0 6px;
 h1 { font-size: 34px; line-height: 1.2; }
 h2 { font-size: 15px; margin: 18px 0 6px; }
 .sub { color: #b9c7dd; margin-top: 4px; }
+.sub a { color: inherit; }
+#more { margin-top: 14px; }
 form { display: flex; gap: 8px; margin-top: 18px; }
 input:not([type=range]) { flex: 1; min-width: 0; padding: 10px 12px; font: inherit; border: 1px solid #8ea3c4; background: #fff; color: #17243c; }
 button { padding: 10px 18px; font: inherit; font-weight: 700; border: 0; background: #ffc14d; color: #2b1d00; cursor: pointer; }

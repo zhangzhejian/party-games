@@ -1,6 +1,6 @@
 // 导演：服务器只说结果，这里按先后把每件事演出来。落后太多就直接跳到最新的样子。
-import { Board } from "/shared/board.js";
-import { KIND_NAME, TYPES } from "/shared/tiles.js";
+import { Board } from "./shared/board.js";
+import { KIND_NAME, TYPES } from "./shared/tiles.js";
 import { play } from "./audio.js";
 
 const DONE = { city: "完成一座城市", road: "完成一条道路", monastery: "完成一座修道院" };

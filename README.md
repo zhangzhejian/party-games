@@ -17,3 +17,16 @@ cd party-games/pigeon-rooftop   # 换成想玩的游戏目录
 npm install
 npm start
 ```
+
+## 把所有游戏放在一个地址里
+
+[168小游戏](arcade/) 是一个局域网游戏平台：大家打开同一个地址，在首页挑游戏，点进去就能玩。
+
+```sh
+cd party-games
+for d in arcade pigeon-rooftop crime-scene castles-and-roads lantern-isles; do (cd $d && npm install); done
+cd arcade
+PORT=8000 npm start             # 打开 http://localhost:8000
+```
+
+装到一台常开的 Mac 上，或者上架新游戏，见 [arcade/README.md](arcade/README.md)。

@@ -1,5 +1,5 @@
 // 棋盘：地形、棋子、可以点的位置，以及拖动和缩放
-import { html, useEffect, useLayoutEffect, useMemo, useRef, useState } from "/lib/htm.js";
+import { html, useEffect, useLayoutEffect, useMemo, useRef, useState } from "./lib/htm.js";
 import { COLORS, U, at, defs, frame, kitOf, ships, terrain, tokens } from "./art.js";
 import { seatOf } from "./play.js";
 

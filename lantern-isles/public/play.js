@@ -1,7 +1,7 @@
 // 界面看到的局面。服务器每次发来完整快照，这里按顺序播放其中的新事件：
 // 掷骰子时先放动画，等骰子停下再换成新局面。
-import { topology } from "/shared/board.js";
-import { RES, TITLE_POINTS } from "/shared/rules.js";
+import { topology } from "./shared/board.js";
+import { RES, TITLE_POINTS } from "./shared/rules.js";
 import { symbol } from "./art.js";
 import { play } from "./audio.js";
 import { connect, onMessage } from "./net.js";

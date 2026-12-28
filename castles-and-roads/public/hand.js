@@ -1,6 +1,6 @@
 // 轮到我时，手里那块怎么摆：点格子放下，再点一下旋转，点米宝图标放米宝，最后确定。
-import { closedCities, worth } from "/shared/board.js";
-import { KIND_NAME, TYPES } from "/shared/tiles.js";
+import { closedCities, worth } from "./shared/board.js";
+import { KIND_NAME, TYPES } from "./shared/tiles.js";
 import { play } from "./audio.js";
 import { act, net, send } from "./net.js";
 

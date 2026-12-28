@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { BOXES, HX, HZ } from "/shared/sim.js";
+import { BOXES, HX, HZ } from "./shared/sim.js";
 
 function rng(seed) { // 固定种子，所有人看到同一座城
   return () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;

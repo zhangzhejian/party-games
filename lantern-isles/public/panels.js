@@ -1,6 +1,6 @@
 // 对局里的各种面板：手牌、建设、交易、灯语卡、丢牌、日志、规则
-import { html, useState } from "/lib/htm.js";
-import { HAND_LIMIT, LONG_MIN, RES, TITLE_POINTS, WATCH_MIN, covers, lacking, none, total } from "/shared/rules.js";
+import { html, useState } from "./lib/htm.js";
+import { HAND_LIMIT, LONG_MIN, RES, TITLE_POINTS, WATCH_MIN, covers, lacking, none, total } from "./shared/rules.js";
 import { symbol } from "./art.js";
 import { act, takeBack } from "./net.js";
 import { look, nameOf, seatOf, toast, view } from "./play.js";

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { ANIM } from "/shared/sim.js";
+import { ANIM } from "./shared/sim.js";
 
 // 模型面朝 -z，脚底在 y=0，与 shared/sim.js 的朝向约定一致。
 const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide });

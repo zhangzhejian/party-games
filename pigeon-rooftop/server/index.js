@@ -92,9 +92,9 @@ http.on("error", (e) => {
   console.error(e.code === "EADDRINUSE" ? `端口 ${port} 已被占用，可用 PORT=8778 npm start 换端口` : e);
   process.exit(1);
 });
-http.listen(port, "0.0.0.0", () => {
+http.listen(port, process.env.HOST ?? "0.0.0.0", () => {
   console.log(`\n🐦 天台伪鸽已启动\n  本机：http://localhost:${port}`);
   for (const list of Object.values(networkInterfaces()))
-    for (const i of list ?? []) if (i.family === "IPv4" && !i.internal) console.log(`  局域网：http://${i.address}:${port}`);
+    for (const i of list ?? []) if (i.family === "IPv4" && !i.internal) console.log(`  局域网：http://${i.address}${process.env.LAN_SUFFIX ?? `:${port}`}`);
   console.log("");
 });

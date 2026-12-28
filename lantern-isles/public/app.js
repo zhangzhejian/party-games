@@ -1,6 +1,6 @@
-import { html, render, useEffect, useLayoutEffect, useRef, useState } from "/lib/htm.js";
-import { SHAPES, isLand } from "/shared/board.js";
-import { MAX_SEATS, MIN_SEATS, RES, TARGETS } from "/shared/rules.js";
+import { html, render, useEffect, useLayoutEffect, useRef, useState } from "./lib/htm.js";
+import { SHAPES, isLand } from "./shared/board.js";
+import { MAX_SEATS, MIN_SEATS, RES, TARGETS } from "./shared/rules.js";
 import { COLORS, SPRITE } from "./art.js";
 import { isMuted, toggleMute } from "./audio.js";
 import { act, claim, join, net, savedName, takeBack } from "./net.js";
@@ -32,6 +32,7 @@ function Door({ s }) {
       ${missing && html`<p class="warn">先写个名字</p>`}
       <button class=${s.busy ? "plain" : "primary"} disabled=${full}>${full ? "已经坐满了" : "上桌"}</button>
       <p class="dim">${s.seats.length ? `已经坐下：${s.seats.map((p) => p.name).join("、")}` : "你是第一个到的，会成为房主。"}</p>
+      ${location.pathname.length > 1 && html`<a class="link" href="../">更多游戏</a>`}
     </form>
   </main>`;
 }
@@ -41,7 +42,7 @@ function Door({ s }) {
 function Invite({ lan }) {
   const [i, setI] = useState(0), url = lan[i % lan.length];
   if (!url) return html`<p class="warn">这台电脑没有连上局域网，其他设备进不来。</p>`;
-  return html`<div class="invite"><img src=${`/qr.svg?u=${encodeURIComponent(url)}`} alt="加入游戏的二维码" width="132" height="132" />
+  return html`<div class="invite"><img src=${`qr.svg?u=${encodeURIComponent(url)}`} alt="加入游戏的二维码" width="132" height="132" />
     <div><p>连同一个 Wi-Fi，扫码或打开：</p><a href=${url}>${url.replace("http://", "")}</a>
       ${lan.length > 1 && html`<button class="link" onClick=${() => setI(i + 1)}>打不开？换一个地址（${(i % lan.length) + 1}/${lan.length}）</button>`}</div></div>`;
 }
@@ -92,6 +93,7 @@ function Lobby({ s }) {
       ${host && away.length > 0 && html`<p class="warn">${away.map((p) => p.name).join("、")}掉线了，现在开局可以让 AI 代打。</p>`}
       <${Invite} lan=${s.lan} />
       <button class="link" onClick=${() => act("leave")}>离开座位</button>
+      ${location.pathname.length > 1 && html`<a class="link" href="../">更多游戏</a>`}
     </section>
   </main>`;
 }

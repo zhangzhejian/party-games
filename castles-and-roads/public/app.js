@@ -1,9 +1,9 @@
 // 界面：大厅、计分板、手里的板块、规则和终局表。画面在 stage.js，动画在 director.js。
 import * as THREE from "three";
-import { html, render, useEffect, useState } from "/lib/htm.js";
-import { areasOf } from "/shared/areas.js";
-import { MEEPLES } from "/shared/board.js";
-import { KIND_NAME, ROLE_NAME, TYPES, typeOf } from "/shared/tiles.js";
+import { html, render, useEffect, useState } from "./lib/htm.js";
+import { areasOf } from "./shared/areas.js";
+import { MEEPLES } from "./shared/board.js";
+import { KIND_NAME, ROLE_NAME, TYPES, typeOf } from "./shared/tiles.js";
 import { nextMode, sound } from "./audio.js";
 import { Director } from "./director.js";
 import { Hand, describe } from "./hand.js";
@@ -68,10 +68,10 @@ const Icon = ({ name }) => html`<svg class="icon" viewBox="0 0 24 24"><path d=${
 // ---------- 大厅 ----------
 
 function Invite({ lan }) {
-  const here = Math.max(0, lan.indexOf(location.origin)), [pick, setPick] = useState(here), url = lan[pick % lan.length];
+  const here = Math.max(0, lan.indexOf(location.origin + location.pathname.replace(/\/$/, ""))), [pick, setPick] = useState(here), url = lan[pick % lan.length];
   if (!url) return html`<p class="faint">没有找到局域网地址，请检查这台电脑的网络。</p>`;
   return html`<figure class="invite">
-    <img src=${`/qr.svg?u=${encodeURIComponent(url)}`} alt="加入游戏的二维码" />
+    <img src=${`qr.svg?u=${encodeURIComponent(url)}`} alt="加入游戏的二维码" />
     <figcaption><b>扫码加入</b><span>${url.replace("http://", "")}</span>
       ${lan.length > 1 && html`<button class="link" onClick=${() => setPick(pick + 1)}>打不开？换一个地址</button>`}</figcaption>
   </figure>`;
@@ -113,7 +113,8 @@ function Lobby({ s }) {
       ${me && !host && html`<p class="faint">等房主开始</p>`}
       <${Invite} lan=${s.lan} />
       <div class="links"><button class="link" onClick=${() => open("rules")}>怎么玩</button>
-        ${me && html`<button class="link" onClick=${() => act("leave")}>离开</button>`}</div>
+        ${me && html`<button class="link" onClick=${() => act("leave")}>离开</button>`}
+        ${location.pathname.length > 1 && html`<a class="link" href="../">更多游戏</a>`}</div>
     </section>
   </main>`;
 }

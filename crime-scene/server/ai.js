@@ -120,7 +120,7 @@ const TOOLS = {
     const file = join(scratch(), `${Object.keys(schema.properties).join("-")}.json`);
     writeFileSync(file, JSON.stringify(schema));
     return JSON.parse(await run("codex", ["exec", "--ephemeral", "--skip-git-repo-check", "--ignore-user-config", "--ignore-rules",
-      "--sandbox", "read-only", "--effort", "low", "-c", "project_doc_max_bytes=0", "--output-schema", file, "-"], `${ROLE}\n\n${prompt}`, opts));
+      "--sandbox", "read-only", "-c", 'model_reasoning_effort="low"', "-c", "project_doc_max_bytes=0", "--output-schema", file, "-"], `${ROLE}\n\n${prompt}`, opts));
   },
 };
 

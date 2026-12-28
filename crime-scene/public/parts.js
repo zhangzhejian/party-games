@@ -1,5 +1,5 @@
 // 各个画面共用的部件
-import { html, useEffect, useLayoutEffect, useState } from "/lib/htm.js";
+import { html, useEffect, useLayoutEffect, useState } from "./lib/htm.js";
 
 export const ROLE = { host: "主持人", murderer: "凶手", accomplice: "帮凶", witness: "目击者", investigator: "调查员" };
 
@@ -81,7 +81,7 @@ export function Board({ b, full }) {
 // ---------- 牌 ----------
 
 /** 牌面图，文件名就是牌名。没有图的牌只显示字。 */
-const Picture = ({ name }) => html`<img key=${name} src=${`/cards/${encodeURIComponent(name)}.webp`} alt="" draggable=${false}
+const Picture = ({ name }) => html`<img key=${name} src=${`cards/${encodeURIComponent(name)}.webp`} alt="" draggable=${false}
   onError=${(e) => { e.target.hidden = true; }} />`;
 
 /** 一名玩家的 8 张牌。给了 onPick 就能选，每种各选一张。answer 用来给主持人圈出真相。 */
@@ -178,12 +178,13 @@ export function Secret({ s }) {
 
 export function Invite({ lan }) {
   const local = ["localhost", "127.0.0.1"].includes(location.hostname);
-  const urls = local ? lan : [location.origin, ...lan.filter((u) => u !== location.origin)];
+  const here = location.origin + location.pathname.replace(/\/$/, "");
+  const urls = local ? lan : [here, ...lan.filter((u) => u !== here)];
   const [i, setI] = useState(0);
   const url = urls[i % urls.length];
   if (!url) return html`<section class="invite paper"><p>没有找到局域网地址。请先让这台电脑连上 Wi‑Fi，再刷新页面。</p></section>`;
   return html`<section class="invite paper">
-    <img src=${`/qr.svg?u=${encodeURIComponent(url)}`} width="220" height="220" alt="加入游戏的二维码" />
+    <img src=${`qr.svg?u=${encodeURIComponent(url)}`} width="220" height="220" alt="加入游戏的二维码" />
     <p>连同一个 Wi‑Fi，扫码加入<br />或者在浏览器里输入</p>
     <strong>${url.replace("http://", "")}</strong>
     ${urls.length > 1 && html`<button type="button" class="link" onClick=${() => setI(i + 1)}>打不开？换一个地址</button>`}

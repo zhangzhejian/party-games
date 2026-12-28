@@ -1,5 +1,5 @@
 // 两种玩法的界面文字，和 shared/rules.js 里的名称、规则数字合在一起给界面用
-import { MODES } from "/shared/rules.js";
+import { MODES } from "./shared/rules.js";
 
 export const LOOK = {
   classic: {

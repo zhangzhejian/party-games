@@ -1,4 +1,4 @@
-import { html, render, useEffect, useRef, useState } from "/lib/htm.js";
+import { html, render, useEffect, useRef, useState } from "./lib/htm.js";
 import { join, net, onChange, savedName, send, takeBack } from "./net.js";
 import { Board, Countdown, Hand, Invite, Pair, Peek, ROLE, Record, Secret, Suspects, Tent, byMark, isHost, mine, nameOf, steers, useFit, useWide } from "./parts.js";
 import { Answer, Cast, HostBar, Marking, StepButton, Steps } from "./host.js";
@@ -38,6 +38,7 @@ function Door({ d }) {
         : needHost ? `还没有主持人。需要 1 名主持人和 3 到 11 名玩家。${d.aiReady ? "人不够时，进大厅后可以让 AI 主持。" : ""}`
         : `主持人：${d.host}。已有 ${d.count} 人在场。`}</p>
       <button type="button" class="link" onClick=${() => enter("watch")}>只看公共画面，适合投到电视上</button>
+      ${location.pathname.length > 1 && html`<a class="link" href="../">更多游戏</a>`}
     </form>
     <${Invite} lan=${d.lan} />
   </main>`;
@@ -108,6 +109,7 @@ function Lobby({ s }) {
         <button type="button" class="link" onClick=${() => send({ t: "watch", on: !s.me.watch })}>${s.me.watch ? "我也要玩" : "这局只旁观"}</button>
         <button type="button" class="link" onClick=${() => send({ t: "leave" })}>退出</button>
       </div>`}
+      ${location.pathname.length > 1 && html`<a class="link" href="../">更多游戏</a>`}
     </section>
     <${Invite} lan=${s.lan} />
   </main>`;

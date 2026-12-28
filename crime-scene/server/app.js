@@ -26,7 +26,7 @@ export function lanUrls(port) {
     .filter((i) => (i.family === "IPv4" || i.family === 4) && !i.internal && !i.address.startsWith("169.254."))
     .map((i) => i.address)
     .sort((a, b) => rank(a) - rank(b))
-    .map((ip) => `http://${ip}:${port}`);
+    .map((ip) => `http://${ip}${process.env.LAN_SUFFIX ?? `:${port}`}`); // 挂在游戏平台后面时，对外的地址由平台给
 }
 
 function qrSvg(text) {

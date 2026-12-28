@@ -1,7 +1,7 @@
 // 板块：一批厚纸板方块，正面印着插画。块内某个区域可以单独打光。
 import * as THREE from "three";
-import { ARTS } from "/shared/tiles.js";
-import { RES, areasOf } from "/shared/areas.js";
+import { ARTS } from "./shared/tiles.js";
+import { RES, areasOf } from "./shared/areas.js";
 
 export const THICK = 0.05; // 厚度。正面在 y = 0，桌面在 y = -THICK
 const PIXELS = 512, COLS = 3, PER_SHEET = 6, REGIONS = 8;

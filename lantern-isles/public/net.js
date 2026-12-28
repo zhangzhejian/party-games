@@ -1,6 +1,6 @@
 // 和服务器的连接：断线自动重连，刷新或锁屏回来后找回原来的座位
 const TOKEN = "lantern-isles.token";
-const NAME = "lantern-isles.name";
+const NAME = "player.name";
 const REPLACED = 4001;
 
 // 无痕模式或禁用 cookie 时，访问存储可能直接抛错
@@ -43,7 +43,7 @@ export function connect() {
     ws.onopen = ws.onmessage = ws.onclose = null; // 半死的旧连接可能很久才触发 close，不等它
     ws.close();
   }
-  ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}`);
+  ws = new WebSocket(new URL(".", location.href).href.replace("http", "ws"));
   ws.onopen = () => { tries = 0; lastSeen = Date.now(); send({ t: "hello", token, force }); };
   ws.onmessage = (e) => { lastSeen = Date.now(); receive(JSON.parse(e.data)); };
   ws.onclose = (e) => {

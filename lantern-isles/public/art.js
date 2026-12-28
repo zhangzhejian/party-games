@@ -1,7 +1,7 @@
 // 棋盘上的图画：掐丝珐琅风格，深色夜海、金线勾边、珐琅色块。标准版的地形和棋子在 art-classic.js。
 // 地形只在换地图时画一次，所以直接拼 SVG 字符串。
-import { isLand, seaBeside, seeded } from "/shared/board.js";
-import { PIPS } from "/shared/rules.js";
+import { isLand, seaBeside, seeded } from "./shared/board.js";
+import { PIPS } from "./shared/rules.js";
 import { CLASSIC } from "./art-classic.js";
 import { COLORS, GOLD, INK, K, U, at, beam, chip, enamel, glyph, half, move, rock, solid, wire } from "./brush.js";
 

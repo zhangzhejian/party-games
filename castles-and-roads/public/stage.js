@@ -1,7 +1,7 @@
 // 舞台：镜头、灯光、动画，把桌上的板块和米宝画出来。不懂规则，也不管网络。
 import * as THREE from "three";
-import { areasOf, regionAt, turn } from "/shared/areas.js";
-import { artOf } from "/shared/tiles.js";
+import { areasOf, regionAt, turn } from "./shared/areas.js";
+import { artOf } from "./shared/tiles.js";
 import { COLORS, Meeples } from "./meeples.js";
 import { THICK, Tiles, loadTiles, makeTable } from "./tiles.js";
 

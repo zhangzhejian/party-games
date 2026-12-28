@@ -1,5 +1,5 @@
 // 主持人专用的画面：看真相、放标记、推进流程
-import { html, useEffect, useRef, useState } from "/lib/htm.js";
+import { html, useEffect, useRef, useState } from "./lib/htm.js";
 import { send } from "./net.js";
 import { Board, ROLE, nameOf } from "./parts.js";
 
