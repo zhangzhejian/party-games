@@ -1,0 +1,57 @@
+{
+  "platform": "app",
+  "stage": "visual-refinement",
+  "languages": [
+    "zh-CN"
+  ],
+  "routes": [
+    {
+      "path": "/lantern-isles/",
+      "name": "卡坦",
+      "type": "multiplayer",
+      "modes": {
+        "default": "大厅",
+        "join": "好友房加入或断线重连",
+        "tutorial": "独立教学，保存和恢复本机进度",
+        "solo": "教程结束，选择电脑数量"
+      },
+      "states": [
+        "人机对战",
+        "创建好友房",
+        "加入好友房",
+        "准备",
+        "开局放置",
+        "掷骰",
+        "建造",
+        "交易",
+        "移动强盗",
+        "计分与胜利",
+        "开场地图和资源图例，语音自动翻页和手动翻页",
+        "选址对比、掷骰拿牌、计分、道路间距、开局顺序",
+        "回合顺序、建造花费、交易和隐藏分练习",
+        "逐步聚光引导与指向箭头",
+        "选址与起步",
+        "收牌与交易",
+        "扩建与强盗",
+        "冲刺 10 分",
+        "小何 2.0 讲解、静音、重听与自动播放受限提示",
+        "章节跳转与回退",
+        "教学结算与进入人机对战"
+      ]
+    }
+  ],
+  "contentTypes": [
+    "terrain",
+    "piece",
+    "room",
+    "player",
+    "offer",
+    "inventory"
+  ],
+  "reservedFeatures": [
+    "公网联机"
+  ],
+  "confirmedDecisions": [
+    "局域网"
+  ]
+}

@@ -1,15 +1,30 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#081c2b">
-<title>雾屿灯火</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230b2c44'/><path d='M7 15v11h18V15M3 16C9 14 13 10 16 4c3 6 7 10 13 12-4 2-9 1-13 1s-9 1-13-1z' fill='%23e5432d'/><circle cx='16' cy='21.5' r='3.4' fill='%23ffd45e'/></svg>">
-<link rel="stylesheet" href="style.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <title>卡坦 · CATAN</title>
+  <link rel="icon" href="logo.svg"><link rel="stylesheet" href="style.css">
+  <script type="importmap">{"imports":{"three":"./three.js"}}</script>
 </head>
 <body>
-<div id="app"></div>
-<script type="module" src="app.js"></script>
-</body>
-</html>
+  <div id="sun"></div>
+  <canvas id="view" aria-label="海岛建造区，拖动旋转，滚轮缩放"></canvas>
+  <header><div class="brand"><img src="logo.svg" alt=""><span>卡坦<small>CATAN</small></span></div>
+    <button type="button" id="room"><i></i><span id="population">正在靠岸</span><span id="code"></span></button>
+  </header>
+  <div class="pill" id="time"></div>
+  <aside><button type="button" id="help" title="玩法说明">?</button><button type="button" id="invite"></button></aside>
+  <div id="paints" class="pill"></div>
+  <div class="pill" id="zoom"></div>
+  <div id="dock"><div id="tip" role="status"></div>
+    <nav id="tools" class="pill"></nav>
+  </div>
+  <div id="history" class="pill"></div>
+  <button type="button" id="mode">多人试航 <b>↗</b></button>
+  <a href="./" id="hall">返回大厅</a>
+  <button type="button" id="toTable">自由棋盘 ↗</button>
+  <section id="match" hidden></section><section id="actions" hidden></section>
+  <dialog id="dialog"><form method="dialog"><button type="submit" id="close" aria-label="关闭">×</button></form><div id="content"></div></dialog>
+  <script type="module" src="app.js"></script>
+</body></html>
