@@ -1,18 +1,29 @@
 {
   "name": "lantern-isles",
-  "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": {
-    "node": ">=16.9"
-  },
   "scripts": {
-    "start": "node server/index.js",
-    "test": "node --test test/*.test.js"
+    "start": "node server.js",
+    "test": "node --test",
+    "test:browser": "node qa/browser.mjs",
+    "test:table": "node qa/table.mjs",
+    "test:gathering": "node qa/gathering.mjs",
+    "test:arena": "node qa/arena.mjs && node qa/finish.mjs && node qa/voyage.mjs && node qa/turns.mjs",
+    "test:lan": "node qa/lan.mjs",
+    "test:arcade": "node qa/arcade.mjs",
+    "test:stress": "node qa/stress.mjs"
+  },
+  "engines": {
+    "node": ">=22"
   },
   "dependencies": {
-    "htm": "^3.1.1",
-    "qrcode-generator": "^2.0.4",
+    "qrcode": "^1.5.4",
+    "three": "^0.180.0",
     "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "jsqr": "^1.4.0",
+    "playwright": "^1.61.1",
+    "pngjs": "^7.0.0"
   }
 }
