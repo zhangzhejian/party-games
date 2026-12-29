@@ -13,7 +13,6 @@ const server=createServer(async(req,res)=>{
  }catch{res.writeHead(404).end()}
 }).listen(Number(process.env.PORT||4178),process.env.HOST||'127.0.0.1',function(){console.log(this.address())})
 
-// Presence only. No hands or game actions are shared.
 import {WebSocketServer} from 'ws'
-const presence=new WebSocketServer({server,path:'/',maxPayload:128})
-presence.on('connection',socket=>socket.on('error',()=>socket.terminate()))
+import {rooms} from './rooms.js'
+rooms(new WebSocketServer({server,path:'/',maxPayload:2048}))
