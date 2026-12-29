@@ -91,3 +91,29 @@ body:has(#result[open]) :is(footer,#call){visibility:hidden}
  #result h2{font-size:14px}
  #result button{font-size:14px}
 }
+[hidden]{display:none!important}
+#room{max-height:94dvh;overflow:auto;width:min(430px,95vw);padding:22px}
+#room p{font-size:14px;margin:10px 0;color:#dfc79f}
+#room button,#room input{margin:5px 0;min-height:42px}
+#room input{box-sizing:border-box;width:100%;min-width:0;background:#120e12;border:1px solid #90623f;border-radius:9px;color:#fff2d5;padding:8px 12px;font-size:16px}
+#room label,.join{display:flex;align-items:center;gap:10px;white-space:nowrap}
+.join button{max-width:45%}
+#room :is(#back,#copy,#leave){background:#24191a;color:#f9dead;border-color:#946a47}
+#room #leave{color:#ffa68a}
+#room #notice{color:#ffb18f}
+#room #invite{font-size:13px}
+#roster{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:14px 0}
+#roster div{border:1px solid #715135;padding:8px 0;background:#1a1010;border-radius:8px}
+#roster small{font:12px system-ui;letter-spacing:1px;color:#ecb971}
+#lan{color:#ffdc89;border-color:#e9b668}
+.clock{margin-left:6px;font:13px system-ui;color:#ffd487}
+.seat b{display:inline-block;white-space:nowrap;max-width:8vw;overflow:hidden;vertical-align:bottom;text-overflow:ellipsis}
+#result .exit{position:absolute;width:auto;right:0;bottom:calc(100% + 6px);font-size:12px;padding:5px 12px;color:#ffe5b8;background:#24191a}
+#result{overflow:visible}
+@media(max-width:700px){
+ .brand{font-size:15px}.brand small{font-size:8px}
+ nav{gap:3px}nav button{font-size:12px;padding:6px}
+ .seat b{display:block;max-width:23vw}
+ .seat{padding:4px 6px}
+ #call{max-width:95vw;white-space:normal;width:max-content;font-size:14px}
+}
