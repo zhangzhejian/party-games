@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 116" fill="#e6392f">
+  <!-- Pixel controller and cable -->
+  <g transform="translate(108 23) rotate(-10 60 36)">
+    <path d="M57 9V-3h14v-10h28v8h17v-10h20" fill="none" stroke="#e6392f" stroke-width="5"/>
+    <path fill="#9f241d" d="M12 15h96v12h6v18h6v30h-6v6H96v-6h-6v-6h-6v-6H36v6h-6v6h-6v6H6v-6H0V45h6V27h6z"/>
+    <path d="M18 6h84v6h6v12h6v15h6v30h-6v6H96v-6h-6v-6h-6v-6H36v6h-6v6h-6v6H6v-6H0V39h6V24h6V12h6z"/>
+    <path fill="#ff8b72" d="M18 6h84v5H18zM12 12h6v10h-6zM6 24h6v13H6z"/>
+    <path fill="#fff" d="M25 22h10v9h9v10h-9v9H25v-9h-9V31h9zm54 13h10v10H79zm14-12h10v10H93zM49 46h9v4h-9zm14 0h9v4h-9z"/>
+  </g>
+  <path id="spark" d="M60 32h5v8h8v5h-8v8h-5v-8h-8v-5h8z"/>
+  <use href="#spark" transform="translate(206 47) scale(.7)"/>
+  <path d="M87 81h6v6h-6zm178-58h7v7h-7zM20 66h4v4h-4z"/>
+</svg>
