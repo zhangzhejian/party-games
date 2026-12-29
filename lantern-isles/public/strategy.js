@@ -63,7 +63,7 @@ function advance(g){
   g.used=false;g.bought=false;g.bonus=0
   checkWin(g)
 }
-export function move(g,id,m,die=()=>1+Math.floor(Math.random()*6)){
+export function move(g,id,m,die=()=>1+Math.floor(Math.random()*6),random=Math.random){
   const p=g.seats[g.turn],buyer=g.seats.find(s=>s.id===id)
   if(!buyer||g.phase==='done')return '对局已经结束'
   const {type,k,index,give,get}=m
@@ -101,7 +101,7 @@ export function move(g,id,m,die=()=>1+Math.floor(Math.random()*6)){
   if(type==='cancel'&&o){g.offer=null;log(p.name+' 撤回报价');return}
   if(o)return '请先撤回报价'
   if(type==='pirate'&&g.phase==='pirate'){
-    const error=raid(g,p,m)
+    const error=raid(g,p,m,random)
     if(error)return error
     const f=terrain[m.index]
     const s=g.seats[m.victim]
@@ -185,4 +185,73 @@ export function move(g,id,m,die=()=>1+Math.floor(Math.random()*6)){
   }
   log(p.name+(k==='city'?' 升级了':' 建造了')+kinds[k])
   checkWin(g)
+}
+
+// Local practice only. Keep scripted dice and example positions outside move():
+// the multiplayer server never accepts a lesson step or a roll from a client.
+export function practiceTable(){
+  const place=(k,index)=>({type:'place',k,index})
+  const village=i=>place('village',i),road=i=>place('road',i)
+  const roll=(a,b)=>({type:'roll',dice:[a,b]}),end={type:'end'}
+  const steps=[
+    [village(14)],
+    [road(16),village(10),road(15),village(42),road(52)],
+    [village(19)],
+    [road(26)],
+    [roll(3,5)],
+    [{type:'bank',give:1,get:2}],
+    [road(17)],
+    [end,roll(4,5),end],
+    [roll(4,6)],
+    [village(0)],
+    [end,roll(2,3),end],
+    [roll(3,4)],
+    [{type:'pirate',index:6,victim:1}],
+    [{type:'finale'}],
+    [{type:'buy'}],
+    [place('city',0)]
+  ]
+  const roster=[{id:'learner',name:'红枫',online:true},{id:'guide',name:'小满',bot:true}]
+  let board,step,part
+  function finale(){
+    // A separate late-game exercise. The player has 6 building points
+    // and a continuous nine-edge route. The next card is a hidden point.
+    const p=board.seats[0]
+    const piece=k=>({k,color:p.color,owner:p.id})
+    board.houses[14]=piece('city')
+    for(const id of [33,44])board.houses[id]=piece('village')
+    for(const id of [0,10,22,41,57,56])board.roads[id]=piece('road')
+    board.round=18
+    board.moves=2
+    board.dice=[3,5]
+    board.pirate=desert.id
+    board.history=['终局练习 · 还差 2 分']
+    board.serial+=2
+    p.hand=[1,2,0,2,4]
+    for(const s of board.seats)s.gain=[]
+    board.pile=['yard','escort','beacon']
+    awards(board)
+  }
+  function advance(input){
+    const expected=steps[step]?.[part]
+    if(!expected)return '练习已完成'
+    const {dice,...action}=expected
+    if(input&&Object.keys(action).some(key=>input[key]!==action[key]))return '请按本步提示操作'
+    if(action.type==='finale')finale()
+    else{
+      let i=0
+      const error=move(board,part?roster[1].id:roster[0].id,action,()=>dice[i++],()=>0)
+      if(error)throw Error('教学步骤 '+step+' · '+error)
+    }
+    if(++part===steps[step].length){step++;part=0}
+  }
+  function seek(index){
+    board=fresh(roster)
+    board.pile.sort()
+    step=part=0
+    if(Number.isInteger(index)&&index>=0&&index<=steps.length)while(step<index)advance()
+  }
+  seek(0)
+  return {roster,seek,advance,get board(){return board},get step(){return step},
+    get automatic(){return part>0},get action(){return steps[step]?.[part]},length:steps.length}
 }

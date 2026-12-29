@@ -11,7 +11,8 @@
     "test:arena": "node qa/arena.mjs && node qa/finish.mjs && node qa/voyage.mjs && node qa/turns.mjs",
     "test:lan": "node qa/lan.mjs",
     "test:arcade": "node qa/arcade.mjs",
-    "test:stress": "node qa/stress.mjs"
+    "test:stress": "node qa/stress.mjs",
+    "test:tutorial": "node qa/tutorial.mjs"
   },
   "engines": {
     "node": ">=22"

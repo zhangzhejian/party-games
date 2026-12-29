@@ -130,13 +130,13 @@ export function victims(g,index){
   const nearby=new Set(nodes.filter(n=>nearTile(n,index)).map(n=>g.houses[n.id]?.owner))
   return g.seats.filter(s=>s!==g.seats[g.turn]&&nearby.has(s.id)&&(s.hand?s.hand.some(Boolean):s.total>0))
 }
-export function raid(g,p,m){
+export function raid(g,p,m,random=Math.random){
   if(!Number.isInteger(m.index)||!terrain[m.index]||m.index===g.pirate)return '请改选另一块地'
   const options=victims(g,m.index)
   const other=options.find(s=>s.color===m.victim)
   if(!other&&(options.length||m.victim!==undefined))return '请选择相邻的对手'
   if(other){
-    let pick=Math.floor(Math.random()*other.hand.reduce((a,b)=>a+b,0))
+    let pick=Math.floor(random()*other.hand.reduce((a,b)=>a+b,0))
     const i=other.hand.findIndex(n=>(pick-=n)<0)
     other.hand[i]--;p.hand[i]++
   }

@@ -3,12 +3,19 @@ import {createScene} from './scene.js'
 import {createTableScene,presentRolls,die} from './table-scene.js'
 import {colors,welcome} from './island.js'
 import {fields,nodes,goods,kinds,summary,roomLog,roomError} from './table.js'
-import {actor,cards,canPlay,canBuy,capacity,excess,suggested,score,rollOf,victims,ports,desert,terrain,onDesert,tileName,ownsPort,rateFor,production} from './voyage.js'
-import {cost,legal,counts,afford,target,setupPiece} from './strategy.js'
+import {snapshot,cardCost,actor,cards,canPlay,canBuy,capacity,excess,suggested,score,rollOf,victims,ports,desert,terrain,onDesert,tileName,ownsPort,rateFor,production} from './voyage.js'
+import {practiceTable,prices,cost,legal,counts,afford,target,setupPiece} from './strategy.js'
 
 const $=id=>document.getElementById(id)
 const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const paths={
+  pointer:'M2 8h10V3l10 9-10 9v-5H2z',
+  ship:'M12 2v15M10 4 3 14h7zM14 6l6 8h-6zM2 17h20l-4 5H6z',
+  replay:'M4 4v6h6M4 10a8.5 8.5 0 1 1 0 5',
+  book:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
+  sound:'M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8m3-11q7 7 0 14',
+  quiet:'M3 9h4l5-5v16l-5-5H3zM16 9l6 6m0-6-6 6',
+  undo:'M9 4 2 11l7 7M3 11h10c6 0 8 3 8 9',
 
   robot:'M5 7h14q2 0 2 2v9q0 2-2 2H5q-2 0-2-2V9q0-2 2-2M12 7V3m-1 0h2M8 12v2m8-2v2m-6 3h4M1 12v3m22-3v3',
   friends:'M2 20a7 7 0 0 1 14 0M5 8a4 4 0 1 0 8 0 4 4 0 1 0-8 0m11 2v6m-3-3h6',
@@ -36,7 +43,7 @@ const resumeKey='lantern-isles.resume'
 const seatKey=room=>'lantern-isles.seat.'+room
 const seatToken=room=>read(seatKey(room),'sessionStorage')||read(seatKey(room))
 let name=Array.from(read('player.name')||'').slice(0,8).join('')||'小帆'+Math.floor(10+Math.random()*90)
-let state,ws,leaving=false,notice,tone=0,selected='road',screen='home',reconnect,requested
+let coach,state,ws,leaving=false,notice,tone=0,selected='road',screen='home',reconnect,requested
 const params=new URLSearchParams(location.search)
 const view=createScene($('view'),()=>{})
 view.setBoard(welcome())
@@ -56,6 +63,7 @@ function toast(s){
   notice=setTimeout(()=>$('toast').textContent='',3200)
 }
 function modal(title,html){
+  $('body').classList.remove('practiceTrade')
   $('body').innerHTML='<h2>'+title+'</h2>'+html
   if(!$('sheet').open)$('sheet').showModal()
   $('sheet').scrollTop=0
@@ -100,18 +108,31 @@ function nickname(){
     profile();close()
   }
 }
+function savedLesson(){
+  try{return Number(localStorage.getItem('catan.lesson.v1'))}catch{return 0}
+}
 function home(){
+  const progress=savedLesson()
+  const ongoing=Number.isInteger(progress)&&progress>0&&progress<16
   profile()
   const last=read(resumeKey)
   $('menu').innerHTML=`<div class="wordmark"><img src="logo.svg" alt=""><h1>卡坦</h1></div>
     <div class="english">CATAN</div>
     <div class="choices">
+      ${btn('tutorial',icon('book')+'<b>'+(ongoing?'继续教程':'新手教程')+'</b><small>'+(ongoing?'第 '+(progress+1)+' 步':'图解和练习')+'</small>'+icon('arrow'),'entry')}
       ${btn('solo',icon('robot')+'人机对战'+icon('arrow'),'entry dark')}
       ${btn('create',icon('friends')+'创建好友房'+icon('arrow'),'entry')}
       ${btn('join',icon('enter')+'加入好友房','joinRoom')}
     </div>
     ${last&&/^[A-Z2-9]{6}$/.test(last)?btn('resume','继续上次对局 · '+last,'resume'):''}
     <div class="others">${location.pathname!=='/'?'<a href="../">返回合集</a><span>·</span>':''}<a href="?free=1">自由建造</a><span>·</span><a href="?board=1">自由棋盘</a><span>·</span><a href="?race=1">两岸试航</a></div>`
+  bind('tutorial',()=>{
+    // Start narration inside the user's click, also on mobile browsers.
+    history.pushState(null,'','?tutorial=1')
+    window.addEventListener('popstate',()=>location.reload(),{once:true})
+    coach=createCoach()
+    coach.start()
+  })
   bind('solo',()=>{
     modal('人机对战','<p>选择电脑对手数量，你将先手选址。</p><div class="amounts">'+[1,2,3].map(n=>btn('ai'+n,n+' 位电脑')).join('')+'</div>'+btn('go','开始对战','action'))
     let n
@@ -230,6 +251,7 @@ function connect(opts){
   }
 }
 function send(m){
+  if(coach)return coach.act(m)
   if(ws?.readyState===1)ws.send(JSON.stringify({...m,serial:state.game?.serial}))
   else toast('请等待重新连接')
 }
@@ -362,6 +384,11 @@ function developmentCards(g,p){
   modal('发展卡',(list||'<p>骑士卡可移动强盗，道路建设卡可增加建造次数，丰收卡提供资源，胜利分数卡直接计分。</p>')+
     '<p class="journey">本叠余 '+g.left+' 张 · 每叠 10 张，抽完后补充</p>')
   $('body').insertAdjacentHTML('beforeend','<p>每回合限购一张，限打一张。胜利分数卡立即计入本人的隐藏分，其他发展卡从你的下个回合起可在掷骰前后打出。</p><p class="objective">木材 1　羊毛 1　矿石 1</p>'+btn('buy',why,'action',!mine||!canBuy(g,p)))
+  if(coach){
+    coach.narrate(22)
+    $('buy').classList.add('lessonTarget')
+    $('buy').textContent='购买发展卡'
+  }
   bind('buy',()=>{close();send({type:'buy'})})
   p.cards.forEach((c,index)=>bind('play'+index,()=>{close();send({type:'play',index})}))
 }
@@ -388,10 +415,12 @@ function unload(g,p){
   bind('discard',()=>{close();send({type:'discard',drop})})
 }
 function chooseRobber(g,f){
+  if(coach&&f.id!==6)return toast('请把强盗放到亮起的 6 点牧场')
   const options=victims(g,f.id)
   const raid=victim=>{close();send({type:'pirate',index:f.id,victim})}
   modal(f===desert?'返回沙漠':'封锁'+tileName(f), '<p>'+(f===desert?'沙漠不生产资源，原地块恢复生产。':'强盗停留期间，这块地暂停生产。')+(options.length?'选择一名相邻对手，随机抽取 1 张资源卡。':'这里没有可夺取资源的对手。')+'</p>'+
     (options.length?options.map(s=>btn('steal'+s.color,esc(s.name)+' · 资源卡 '+s.total+' 张','action')).join(''):btn('block','确认封锁','action')))
+  if(coach){coach.narrate(21);$('steal1')?.classList.add('lessonTarget')}
   bind('block',()=>raid())
   for(const s of options)bind('steal'+s.color,()=>raid(s.color))
 }
@@ -439,8 +468,16 @@ function trade(p,initial){
     $('bank').disabled=same||stock<rate
     const enough=qty.checkValidity()&&ask.checkValidity()&&Number.isSafeInteger(+ask.value)
     $('quote').disabled=same||!enough
+    if(coach){
+      const ready=give.value==='1'&&get.value==='2'
+      $('exchangeTip').textContent=ready?'你在小麦港建了村庄，用两张小麦就能换一张砖块。':'请选择用小麦换砖块。'
+      $('bank').disabled=!ready
+      $('bank').classList.toggle('lessonTarget',ready)
+      $('quote').disabled=true
+    }
     $('quote').textContent=+qty.value>stock?'付出数量超过库存':!enough?'请填写正整数':'报价 · '+qty.value+' '+a+' 换 '+ask.value+' '+b
   }
+  if(coach){coach.narrate(20);$('body').classList.add('practiceTrade')}
   for(const el of [give,get,qty,ask])el.oninput=valid
   valid()
   for(const type of ['bank','quote'])bind(type,()=>{
@@ -756,6 +793,7 @@ function game(m){
   if(g.phase==='discard'&&mine&&!myTurn)sub=a.name+' 的回合 · 可保留 '+capacity(g,p)+' 张资源卡'
   const mode=done?'done':needed?'reply':myTurn?'mine':'other'
   const changeTurn=$('turnBar')?.dataset.actor!==String(a.id)||needed&&$('turnBar')?.dataset.mode!=='reply'
+  if(coach&&!coach.showSpots())buttons=[]
   if(buttons.length&&choices.includes(selected)&&g.phase!=='pirate'&&(navigator.maxTouchPoints>0||matchMedia('(pointer: coarse)').matches)){
     sub='轻点预览'+kinds[selected]+'，再点同一处确认'
   }
@@ -859,6 +897,7 @@ function game(m){
       preview=el
       el.classList.add('preview')
       highlight(true)
+      if(coach)coach.preview()
       document.querySelector('.turnDesc').textContent='再点此处确认'+(kind==='city'?'升级城市':'建造'+kinds[kind])+'，或换个位置预览'
     }
     el.onpointerenter=el.onfocus=()=>{if(!preview)highlight(true)}
@@ -899,9 +938,529 @@ function game(m){
   })
   for(const type of ['end','cancel','accept','decline','again'])bind(type,()=>send({type,key:g.offer?.key}))
   bind('backHome',exitGame)
+  coach?.paint(buttons)
 }
-home()
-const code=params.get('join')?.toUpperCase()
+// Standalone lesson. Keep the original game state, renderer and controls.
+function createCoach(){
+  const table=practiceTable()
+  const chapters=[[0,'选址与起步'],[4,'收牌与交易'],[8,'扩建与强盗'],[14,'冲刺 10 分']]
+  const lessons=[
+    ['在海边建第一座村庄','这里挨着 9 点的牧场和 12 点的丘陵，还能用小麦港换牌。建村得 1 分，第一座村庄没有起始资源。'],
+    ['从村庄旁边修一段路','沿着亮起的边往森林方向修。再修一段，就能在森林旁边建村。'],
+    ['在两块麦田之间建村','开局的两座村庄不用连在一起。这里还有一片森林，能拿到小麦和木材。'],
+    ['给第二座村庄修一段路','旁边有两块麦田和一片森林，所以你拿到 2 张小麦和 1 张木材。'],
+    ['轮到你掷骰子了','大家按两颗骰子的总点数拿资源。练习里的点数是固定的，正式玩时才是随机的。'],
+    ['用 2 张小麦换 1 张砖块','掷出 8，你又拿到 1 张小麦。修路还缺砖块，点「交易」，用海边的小麦港换。'],
+    ['再修一段路','木材和砖块各用 1 张。选「道路」，把第一座村庄旁边的路再往前修一段。'],
+    ['结束回合','你还剩 1 张小麦，可以留到下回合。点「结束回合」，轮到小满掷骰子。'],
+    ['小满掷出 9，你也拿到了羊毛','你的村庄挨着 9 点的牧场，所以你拿到 1 张羊毛。现在轮到你掷骰子。'],
+    ['在路的尽头建村','10 点的森林给了你 1 张木材。用木材、小麦、羊毛各 1 张，就能建一座村庄。'],
+    ['现在有 3 座村庄，共 3 分','手里的资源牌都用完了，点「结束回合」。'],
+    ['小满掷出 5，这次你没拿到牌','你的村庄都没挨着写着 5 的地。现在轮到你掷骰子了。'],
+    ['掷出 7，移动强盗','这次大家都不拿资源。把强盗移到 6 点的牧场，再从小满手里抽一张牌。强盗离开前，这块地不产羊毛。'],
+    ['从 8 分开始，练习怎么赢','掷出 7 时，超过上限的资源牌要先丢掉。上限是 7 张，每座城市加 2 张。这次没人超。接下来直接练最后两分。'],
+    ['现在有 8 分，买一张发展卡','4 座村庄得 4 分，1 座城市得 2 分，最长道路再加 2 分。点「发展卡」买一张。'],
+    ['还差 1 分，升级一座村庄','胜利分数卡让你多了 1 分。别人看到 8 分，你实际有 9 分。用 2 张小麦、1 张羊毛和 3 张矿石升级城市。'],
+    ['你拿到 10 分，赢了！','别人能看到的 9 分，加上手里胜利分数卡的 1 分，正好 10 分。']
+  ]
+  const placements={
+    road:[17,'沿着这条边修路','点亮起的边，把路再往前修一段。'],
+    village:[18,'在这个路口建村','以后掷出 3、4 或 9，这座村庄都能拿到资源。'],
+    city:[19,'点这座村庄，把它升级成城市','村庄值 1 分，城市值 2 分。升级后你就多了 1 分。']
+  }
+  const key='catan.lesson.v1',voiceKey='catan.xiaohe'
+  const storage={
+    get(k){try{return localStorage.getItem(k)}catch{return null}},
+    set(k,v){try{localStorage.setItem(k,v)}catch{}}
+  }
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+  const box=document.createElement('section'),beam=document.createElement('div')
+  const tools=document.createElement('nav')
+  box.id='mentor'
+  box.setAttribute('aria-live','polite')
+  beam.id='spotlight'
+  beam.setAttribute('aria-hidden','true')
+  tools.id='learnBar'
+  tools.setAttribute('aria-label','教程控制')
+  let armed=false,busy=false,focus,waiting=false,voice=storage.get(voiceKey)!=='0'
+  const player=new Audio()
+  player.id='lessonVoice'
+  player.preload='auto'
+  player.setAttribute('playsinline','')
+  let clip,version=0
+  function stopVoice(){
+    version++
+    player.pause()
+  }
+  function updateSound(){
+    const b=$('coachVoice')
+    if(!b)return
+    b.setAttribute('aria-pressed',voice)
+    b.title=waiting?'点击播放语音':voice?'关闭语音讲解':'开启语音讲解'
+    b.setAttribute('aria-label',b.title)
+    b.innerHTML=icon(voice&&!waiting?'sound':'quiet')+(waiting?'点此听讲':voice?'语音开':'语音关')
+    b.classList.toggle('waiting',waiting)
+  }
+  function narrate(id){
+    stopVoice()
+    clip=id
+    waiting=false
+    updateSound()
+    if(!voice||document.hidden||id==null)return
+    const v=version
+    player.dataset.clip=id
+    player.src=$('voicePack').content.querySelector('#cue'+id).dataset.src
+    player.play().catch(error=>{
+      if(version!==v)return
+      waiting=true
+      updateSound()
+      if(error.name!=='NotAllowedError')toast('这段语音未能播放，可按文字提示继续')
+    })
+  }
+  function soundControls(){
+    bind('coachVoice',()=>{
+      voice=waiting||!voice
+      storage.set(voiceKey,voice?'1':'0')
+      narrate(clip)
+    })
+    bind('listenAgain',()=>{voice=true;storage.set(voiceKey,'1');narrate(clip)})
+    $('listenAgain').title='重听这段'
+    $('listenAgain').setAttribute('aria-label','重听这段')
+    updateSound()
+  }
+  const soundButtons=()=>btn('listenAgain',icon('replay'))+btn('coachVoice','')
+  // Every tile, road and junction in the diagrams is from the playable island.
+  const landNames=['森林','麦田','丘陵','牧场','山地','沙漠']
+  const siteA=14,siteB=19
+  const coast=ports.find(port=>port.ends.includes(siteA))
+  const tileColors=['#5eab73','#edba54','#d87a51','#aac961','#8594ab','#f2d497']
+  function islandExample(page){
+    const center=point=>[point.x*60,point.z*60]
+    const pin=(id,body)=>'<g transform="translate('+center(nodes[id]).join(' ')+')">'+body+'</g>'
+    const active=f=>page==='map'||(page==='dice'?rollOf(f)===9:
+      nodes[siteA].fields.includes(f.id)||nodes[page==='sites'?siteB:0].fields.includes(f.id))
+    const hex=Array.from({length:6},(_,i)=>[68*Math.sin(i*Math.PI/3),68*Math.cos(i*Math.PI/3)].join(',')).join(' ')
+    const tiles=terrain.filter(f=>page!=='roads'||active(f)).map(f=>{
+      const kind=f.kind??5,n=rollOf(f),lit=active(f)
+      const tile=kind===5?'沙漠':n+' 点'+landNames[kind]+'，出'+goods[kind]
+      const color=n===8||n===6?'#bd301c':'#422613'
+      const mark=kind===5?'<path d="M-46 7Q-35-17-14-5Q5-42 44 7Z" fill="#b97936"/><text y="29" font-size="20" fill="#704520">沙漠</text>':
+        '<g transform="translate(-33 -57) scale(.66)">'+vignette(kind,true).replace('<svg ','<svg width="100" height="100" ')+'</g>'+
+        '<circle cy="25" r="23" fill="#fff2cf" stroke="#885328" stroke-width="2"/><text y="30" font-size="26" fill="'+color+'">'+n+'</text>'+
+        '<text y="41" fill="'+color+'" font-size="13">'+('•'.repeat(6-Math.abs(7-n)))+'</text>'
+      return '<g transform="translate('+center(f).join(' ')+')" opacity="'+(lit?1:.29)+'" '+
+        'data-land="'+kind+'" aria-label="'+tile+'">'+
+        '<polygon points="'+hex+'" fill="'+tileColors[kind]+'" stroke="'+(lit?'#ffe6a2':'#65442d')+'" stroke-width="'+(lit?3:1)+'"/>'+mark+'</g>'
+    }).join('')
+    const road=(a,b)=>'<line x1="'+center(nodes[a])[0]+'" y1="'+center(nodes[a])[1]+'" x2="'+center(nodes[b])[0]+'" y2="'+center(nodes[b])[1]+'" stroke="#722815" stroke-width="20" stroke-linecap="round"/><line x1="'+center(nodes[a])[0]+'" y1="'+center(nodes[a])[1]+'" x2="'+center(nodes[b])[0]+'" y2="'+center(nodes[b])[1]+'" stroke="#ff7650" stroke-width="12" stroke-linecap="round"/>'
+    const house='<circle r="32" fill="#fff3b6" stroke="#432316" stroke-width="4"/>'+pawn('village').replace('<svg ','<svg x="-26" y="-27" width="52" height="52" color="#e33f25" ')
+    let marks=''
+    if(page==='sites'){
+      const portX=center(nodes[siteA])[0]-65
+      marks='<path d="M'+portX+' -21L-242 -35" stroke="#ebbb6c" stroke-width="10"/><g transform="translate('+portX+' -21)"><circle r="27" fill="#fff0bf" stroke="#905328" stroke-width="4"/>'+vignette(coast.kind,true).replace('<svg ','<svg x="-20" y="-20" width="40" height="40" ')+'</g>'
+      for(const [i,id] of [siteA,siteB].entries()){
+        marks+=pin(id,'<g data-site="'+i+'" aria-label="'+(i?'B 内陆':'A 海边')+'"><circle r="28" stroke="#fff7c4" stroke-width="5" fill="'+(id===siteA?'#bb3823':'#183c43')+'"/><text y="10" fill="white" font-size="30">'+(i?'B':'A')+'</text></g>')
+      }
+    }else if(page==='dice'){
+      marks=pin(siteA,house)
+      for(const field of fields.filter(active)){
+        const earned=nodes[siteA].fields.includes(field.id)
+        const stamp=earned?'<circle r="55" fill="none" stroke="#fff6a2" stroke-width="6"/>':
+          '<circle cx="37" cy="-25" r="19" fill="#9e291c" stroke="#fff4d3" stroke-width="3"/><path d="M29 -33L45 -17M45 -33L29 -17" stroke="#fff4d3" stroke-width="5" stroke-linecap="round"/>'
+        marks+='<g transform="translate('+center(field).join(' ')+')">'+stamp+'</g>'
+      }
+    }else if(page==='roads'){
+      marks=road(siteA,15)+road(15,0)+pin(siteA,house)+pin(0,house)+pin(15,'<circle r="16" fill="#123e41" stroke="#fff6c5" stroke-width="5"/>')
+    }
+    const zoom=page==='roads'?'-355 -295 393 390':'-350 -292 700 584'
+    return '<svg class="islePlan" viewBox="'+zoom+'" text-anchor="middle" font-weight="850" aria-label="练习岛地图">'+tiles+marks+'</svg>'
+  }
+  // These illustrations use the same terrain and junctions as the practice board.
+  function studyPages(){
+    const legend=landNames.map((name,i)=>{
+      const art=i===5?'<svg viewBox="0 0 66 50"><path d="M2 41Q10 20 24 30Q38 0 64 41Z" fill="#b97936"/></svg>':vignette(i,true)
+      return '<div><i style="background:'+tileColors[i]+'">'+art+'</i><span>'+name+'<b>'+(goods[i]||'无资源')+'</b></span></div>'
+    }).join('')
+    const sites=[siteA,siteB].map((id,i)=>{
+      const resources=nodes[id].fields.map(f=>fields[f]).sort((a,b)=>rollOf(a)-rollOf(b))
+        .map(f=>'<span>'+vignette(f.kind,true)+rollOf(f)+' 点 · '+goods[f.kind]+'</span>').join('')
+      return '<div class="siteInfo"><strong>'+(i?'B':'A')+'</strong>'+(i?'内陆':'海边')+'<div>'+resources+'</div></div>'
+    }).join('')
+    const dots=Array.from({length:10},(_,i)=>'<i class="'+(i<3?'earned':'')+'"></i>').join('')
+    const order=['第一轮','第二轮'].map((s,i)=>'<div><strong>'+s+'</strong>'+[i,1-i].map((who,j)=>
+      (j?icon('arrow'):'')+'<span class="'+(who?'blue':'')+'"><i>'+pawn('village')+pawn('road')+'</i>'+(who?'小满':'你')+'</span>').join('')+'</div>').join('')
+    const turn=[
+      [die(3)+die(5),'掷骰子','所有人按点数拿资源'],
+      [pawn('village')+pawn('road'),'换牌和建造','也可以买一张发展卡'],
+      [icon('arrow'),'结束回合','剩下的牌可以留到下回合']
+    ].map(([picture,head,desc],i)=>'<div><em>'+(i+1)+'</em><div>'+picture+'</div><span>'+head+'<small>'+desc+'</small></span></div>').join('')
+    const costs=[['道路',prices.road],['村庄',prices.village],['城市',prices.city],['发展卡',cardCost]].map(([name,cost])=>
+      '<div><b>'+name+'</b>'+cost.map((qty,i)=>qty?'<span>'+vignette(i,true)+goods[i]+' × '+qty+'</span>':'').join('')+'</div>').join('')
+    return [
+      {
+        label:'地图和资源',cue:31,title:'先看这张地图',
+        art:islandExample('map'),caption:'一个六边形就是一块地，图案代表资源。',
+        text:'<p>你刚来到卡坦岛，要收集资源，修路、建村，再把村庄升级成城市。谁先在自己的回合拿到 <b>10 分</b>，谁就赢。</p>'+
+          '<div class="landKey">'+legend+'</div>'+
+          '<p>两颗骰子加起来是几，写着这个数字的地就产资源。数字下面的点越多，越容易掷到，比如 <b>8 比 12 更常见</b>。</p>'
+      },
+      {
+        label:'选址',cue:32,title:'村庄建在哪儿，能拿到什么？',
+        art:islandExample('sites'),caption:'A 在海边，挨着两块地。B 在内陆，挨着三块地。',
+        text:'<p>村庄建在六边形的角上，这些地方叫<b>路口</b>。村庄挨着哪几块地，你就能从哪几块地拿资源。</p>'+
+          sites+'<p class="answer">A 旁边还有一个小麦港。它能让你用 2 张小麦换 1 张别的资源牌。想靠掷骰子拿小麦，可以在 B 建村。</p>'
+      },
+      {
+        label:'掷骰拿牌',cue:33,title:'掷出 9，你拿到一张羊毛',
+        art:islandExample('dice'),caption:'红色村庄是你的。两块 9 里，只有牧场挨着它。',
+        text:'<div class="exampleDice">'+die(4)+' + '+die(5)+' = 9</div>'+
+          '<p><b>别人掷骰子，你也有机会拿牌。</b>这次两块写着 9 的地都会产资源。</p>'+
+          '<p>左边的牧场挨着你的村庄，给你 <b>1 张羊毛</b>。右边的丘陵旁边没有你的房子，所以你拿不到砖块。</p>'+
+          '<p class="answer">如果把这座村庄升级成城市，同样掷出 9，你就能拿到 2 张羊毛。</p>'
+      },
+      {
+        label:'计分',cue:34,title:'村庄升成城市，多得 1 分',
+        art:'<div class="tally"><div class="counters"><strong>3</strong> / 10 分</div><div class="scoreDots">'+dots+'</div><div class="miniPieces"><div>'+pawn('village')+'村庄 · 1 分</div><b>+</b><div>'+pawn('city')+'城市 · 2 分</div></div></div>',
+        caption:'1 座村庄加 1 座城市，一共 3 分。',
+        text:'<p>两座村庄一共 2 分。升级时，城市会替换掉一座村庄。这座房子从 1 分变成 2 分，<b>总分从 2 分变成 3 分</b>。</p>'+
+          '<p><b>最长道路</b>和<b>最大军队</b>各值 2 分。至少连成 5 段路，或打出 3 张骑士卡，才能拿到对应的奖励。想从别人手里拿走奖励，得超过对方。</p>'+
+          '<p class="answer">每张胜利分数卡值 1 分。别人暂时看不到这 1 分，但它算在你的总分里。</p>'
+      },
+      {
+        label:'修路和建村',cue:35,title:'两座房子之间要留一个空路口',
+        art:islandExample('roads'),caption:'中间画圈的路口离两边都太近，不能建房。',
+        text:'<p>道路沿六边形的<b>边</b>修。建村时，紧挨着的路口上不能有房子，自己的和别人的都算。</p>'+
+          '<p>开局摆完以后，新村庄还得连着你自己的路。从一座村庄出发，至少要修<b>两段路</b>，才能在另一头建村。</p>'+
+          '<p class="answer">修一段路本身没分。路通了，你就有机会在新的地块旁边建村，拿到更多种资源。</p>'
+      },
+      {
+        label:'开局顺序',cue:36,title:'开局每人放 2 座村庄、2 段路',
+        art:'<div class="snake">'+order+'</div>',caption:'每次先建村，再从村庄旁边修一段路。',
+        text:'<p>开局分两轮，都不用花资源。第一轮你先放，小满后放。第二轮顺序反过来，小满先放，你最后放。两座村庄不用连在一起。</p>'+
+          '<p>第一座村庄不给起始资源。放下<b>第二座村庄</b>时，它旁边每块能产资源的地都会给你 1 张牌。</p>'+
+          '<p class="answer">这次先在海边建村，再选内陆的两块麦田和一片森林。这样开局就有 2 张小麦和 1 张木材。</p>'
+      },
+      {
+        label:'回合和花费',cue:37,title:'轮到你，先掷骰子',
+        art:'<div class="turnOrder">'+turn+'</div>',caption:'不想换牌或建造，也可以直接结束回合。',
+        text:'<p>大家拿完资源，你就能换牌、建造了。每回合通常能建造 2 次，最多买 1 张发展卡。</p>'+
+          '<div class="costList">'+costs+'</div>'+
+          '<p>缺牌可以和别人换。找银行换，要用 4 张相同的牌换 1 张。通用港只要 3 张，专用港只要 2 张对应的资源牌。</p>'
+      }
+    ]
+  }
+  function explain(startPage,returnToGame=false){
+    const desk=document.createElement('section')
+    desk.id='deskLesson'
+    const savedTools=document.createDocumentFragment()
+    while(tools.firstChild)savedTools.append(tools.firstChild)
+    const previousClip=clip,pages=studyPages()
+    document.body.dataset.study='true'
+    document.body.append(desk)
+    tools.innerHTML=btn('leaveStudy',returnToGame?icon('undo')+'棋盘':icon('home')+'大厅')+
+      (returnToGame?'':btn('beginLesson','直接练习'))+btn('autoPages','')+soundButtons()
+    soundControls()
+    let page=startPage,auto=!returnToGame&&voice,timer
+    const toggle=$('autoPages')
+    function updateAuto(){
+      toggle.textContent=auto?'自动翻页':'手动翻页'
+      toggle.setAttribute('aria-pressed',auto)
+      toggle.title=auto?'关闭自动翻页':'开启语音，讲完一页自动翻到下一页'
+      toggle.hidden=page===pages.length
+    }
+    function pause(){
+      clearTimeout(timer)
+      auto=false
+      updateAuto()
+    }
+    function advance(){
+      const current=version
+      if(player.ended&&auto&&page<pages.length)timer=setTimeout(()=>{
+        if(current===version&&auto&&voice&&!document.hidden)go(page+1)
+      },1100)
+    }
+    function voiceChanged(){if(!voice)pause()}
+    function visibility(){if(document.hidden)pause()}
+    player.addEventListener('ended',advance)
+    document.addEventListener('visibilitychange',visibility)
+    $('coachVoice').addEventListener('click',voiceChanged)
+    bind('autoPages',()=>{
+      if(auto)return pause()
+      auto=true
+      updateAuto()
+      if(!voice||waiting||player.paused)$('listenAgain').click()
+    })
+    function leave(){
+      clearTimeout(timer)
+      player.removeEventListener('ended',advance)
+      document.removeEventListener('visibilitychange',visibility)
+      stopVoice()
+      desk.remove()
+      delete document.body.dataset.study
+      tools.replaceChildren(savedTools)
+      if(returnToGame){
+        clip=previousClip
+        geometry=''
+        updateSound()
+        position()
+      }else{
+        history.replaceState(null,'','?tutorial=1')
+        document.body.append(beam,box)
+        seek(0)
+      }
+    }
+    bind('leaveStudy',()=>returnToGame?leave():location.replace('./'))
+    if(!returnToGame)bind('beginLesson',leave)
+    function go(n){
+      clearTimeout(timer)
+      page=n
+      const item=pages[n-1]
+      const next=pages[n]?'下一页<span> · '+pages[n].label+'</span>':returnToGame?'回到棋盘':'开始练习'
+      updateAuto()
+      desk.innerHTML='<div class="dmTable"><figure><div class="dmArt">'+item.art+'</div><figcaption>'+item.caption+'</figcaption></figure>'+
+        '<article><div class="paperHead">'+icon('book')+' 小满带你玩 <span>'+n+' / '+pages.length+'　'+item.label+'</span></div>'+
+        '<h1>'+item.title+'</h1>'+item.text+'<footer>'+
+        (n>1?btn('previousPage',icon('undo')+'上一页'):'')+
+        btn('nextPage',next+icon('arrow'),'goldAction')+'</footer></article></div>'
+      desk.scrollTop=0
+      if(n>1)bind('previousPage',()=>{pause();go(n-1)})
+      bind('nextPage',()=>n===pages.length?leave():go(n+1))
+      narrate(item.cue)
+    }
+    go(startPage)
+  }
+  function intro(){
+    $('menu').replaceChildren()
+    explain(1)
+  }
+  function menu(){
+    if(busy)return
+    stopVoice()
+    modal('新手教程',`<section class="lessonMenu">
+      <p>练习的骰子点数和发牌顺序是固定的。退出后可以接着练，不影响正式对局。</p>
+      ${btn('reviewStory','<span>序</span>地图和玩法'+icon('arrow'),'chapter')}
+      ${chapters.map(([i,title],n)=>btn('chapter'+n,'<span>0'+(n+1)+'</span>'+title+icon('arrow'),'chapter')).join('')}
+      ${btn('reviewCosts',icon('book')+' 回合顺序和建造花费','chapter')}
+      ${btn('resumeCoach','继续练习','action')}
+      ${btn('quitCoach','回到大厅','action alt')}</section>`)
+    bind('reviewCosts',()=>{close();explain(7,true)})
+    bind('reviewStory',()=>{close();explain(1,true)})
+    chapters.forEach(([i],n)=>bind('chapter'+n,()=>seek(i)))
+    bind('resumeCoach',()=>{close();narrate(clip)})
+    bind('quitCoach',()=>location.replace('./'))
+  }
+  function finish(){
+    const g=state.game,points=score(g,g.seats[0])
+    modal('首次胜利',`<div class="lessonWin">${icon('medal')}<strong>10 <small>分</small></strong>
+      <p>${points.village} 座村庄 · ${points.village} 分　 ${points.city} 座城市 · ${points.city*2} 分<br>最长道路 · ${points.route} 分　 胜利分数卡 · ${points.secret} 分</p></div>
+      <p>你的账面分是 ${points.visible} 分。加上胜利分数卡的 1 分，正好 10 分！</p>
+      ${btn('soloCoach','试一局人机对战','action')}
+      ${btn('replayCoach','重新练习','action alt')}
+      ${btn('quitCoach','返回大厅','action alt')}`)
+    bind('soloCoach',()=>location.replace('?solo=1'))
+    bind('replayCoach',()=>seek(0))
+    bind('quitCoach',()=>location.replace('./'))
+  }
+  function current(){
+    return {me:table.roster[0].id,host:table.roster[0].id,room:'教学',roster:table.roster,
+      game:structuredClone(snapshot(table.board,table.roster[0].id))}
+  }
+  // Keep the hole and pointer on the projected 3D node, including during camera moves.
+  let geometry=''
+  function position(){
+    if(document.body.dataset.study||!focus||!focus.isConnected||$('sheet').open)return
+    const rect=focus.getBoundingClientRect()
+    const W=innerWidth,H=innerHeight,bw=box.offsetWidth,bh=box.offsetHeight
+    const stamp=[rect.left,rect.top,rect.width,rect.height,W,H,bw,bh].map(Math.round).join(',')
+    if(geometry===stamp)return
+    geometry=stamp
+    const node=focus.classList.contains('spot')
+    if(node&&(rect.left<0||rect.right>W||rect.top<tools.getBoundingClientRect().bottom||rect.bottom>H)){
+      view.reset()
+      return
+    }
+    const clamp=(n,min,max)=>Math.max(min,Math.min(max,n))
+    const x=rect.left+rect.width/2,y=rect.top+rect.height/2
+    const radius=clamp(Math.min(W,H)*.079,34,74)
+    const w=node?radius*2:rect.width+22,h=node?radius*2:rect.height+22
+    Object.assign(beam.style,{left:x-w/2+'px',top:y-h/2+'px',width:w+'px',height:h+'px',borderRadius:node?'50%':'18px'})
+    const gap=H<450?29:41,top=tools.getBoundingClientRect().bottom+6
+    const side= W>660&&Math.max(x,W-x)>=bw+w/2+gap+12 || Math.max(y-top,H-y)<bh+h/2+gap+8
+    const right=x<W/2,below=y-top<H-y
+    const left=clamp(side?x+(right?w/2+gap:-w/2-gap-bw):x-bw/2,10,W-bw-10)
+    const upper=clamp(side?y-bh/2:y+(below?h/2+gap:-h/2-gap-bh),top,H-bh-8)
+    box.dataset.arrow=side?(right?'left':'right'):(below?'up':'down')
+    Object.assign(box.style,{left:left+'px',top:upper+'px'})
+    box.style.setProperty('--anchor',(side?clamp(y-upper,18,bh-18):clamp(x-left,18,bw-18))+'px')
+  }
+  function track(){
+    if(focus&&!document.hidden)position()
+    requestAnimationFrame(track)
+  }
+  function prompt(title,text){
+    box.querySelector('b').textContent=title
+    box.querySelector('.lessonWords span').textContent=text
+    geometry=''
+    position()
+  }
+  function preview(){
+    prompt('再点一次就放好了','再点同一个位置，放下'+kinds[table.action.k]+'。')
+    narrate(28)
+  }
+  function paint(buttons){
+    const i=table.step,auto=table.automatic
+    const {type,k,index}=table.action||{}
+    const point=showSpots()
+    const done=i===table.length
+    const chapter=chapters.filter(([start])=>i>=start).at(-1)[1]
+    const [title,text]=auto?i===1?['小满连续建两座村庄','小满第一轮最后放，第二轮第一个放。']:['小满正在掷骰','亮起的地块会给旁边有房子的玩家发牌。']:armed?placements[k].slice(1):lessons[i]
+    tools.innerHTML=btn('profileCoach',icon('home'))+btn('coachMenu',icon('book')+'<span>'+chapter+'</span>')+
+      '<strong>'+Math.min(i+1,table.length)+' / '+table.length+'</strong>'+
+      btn('coachBack',icon('undo'),'',!i||busy)+soundButtons()+
+      '<i style="width:'+Math.min(1,(i+1)/table.length)*100+'%"></i>'
+    $('profileCoach').setAttribute('aria-label','退出教程')
+    $('coachBack').setAttribute('aria-label','重练上一步')
+    $('coachBack').title='重练上一步'
+    $('coachMenu').title='选择章节或退出'
+    $('coachMenu').setAttribute('aria-label','教学目录 · '+chapter)
+    bind('coachBack',()=>seek(i-1))
+    bind('coachMenu',menu)
+    bind('profileCoach',menu)
+    bind('profile',menu)
+    soundControls()
+    box.dataset.step=i
+    box.innerHTML='<div class="lessonWords"><b></b><span></span></div>'+
+      (type==='finale'?btn('toFinale','练习最后两分 '+icon('arrow'),'goldAction'):done?btn('showWin','查看结算 '+icon('arrow'),'goldAction'):'')+
+      '<div class="guideArrow" aria-hidden="true">'+icon('pointer')+'</div>'
+    bind('toFinale',()=>act({type:'finale'}))
+    bind('showWin',finish)
+    if(done){
+      $('again').textContent='重新练习'
+      bind('again',()=>seek(0))
+      $('cards').disabled=true
+    }
+    const spots=[...document.querySelectorAll('#locations .spot')]
+    const target=point?spots[buttons.findIndex(b=>b.kind===(k||'pirate')&&b.where.id===index)]:
+      $(k||({bank:'swap',buy:'cards',roll:'roll',end:'end',finale:'toFinale'})[type])
+    for(const el of spots){
+      el.classList.toggle('faded',el!==target)
+      if(el!==target)el.tabIndex=-1
+    }
+    for(const el of document.querySelectorAll('.order button,#cards,#roll')){
+      if(!done&&el!==target)el.disabled=true
+    }
+    if(target&&!auto)target.classList.add('lessonTarget')
+    if(i===0||i===5)document.querySelector('.harbor[data-edge="38"]')?.classList.add('prospect')
+    if(!point&&k&&!auto)bind(k,()=>{
+      armed=true;selected=k;game(state);view.liftPiece($(k))
+      narrate(placements[k][0])
+    })
+    focus=!auto&&type!=='finale'&&!done?target:null
+    beam.hidden=!focus
+    box.dataset.mode=focus?'focus':auto?'watch':'summary'
+    if(!focus){box.removeAttribute('style');delete box.dataset.arrow}
+    prompt(title,text)
+    if(focus)focus.setAttribute('aria-describedby','mentor')
+    // The board remains draggable, but never strand the next node under the HUD.
+    if(point&&focus&&focus.getBoundingClientRect().width===0)view.reset()
+    if(!reduced.matches)box.animate([{transform:'translateY(5px)'},{transform:'none'}],{duration:160})
+    for(const el of document.querySelectorAll('.wallet .resourceSet')){
+      el.onclick=el.onkeydown=null;el.removeAttribute('tabindex');el.setAttribute('role','img');el.title=''
+    }
+  }
+  function announce(){
+    storage.set(key,table.step)
+    narrate(table.step||27)
+    if(!table.action)finish()
+  }
+  function seek(index){
+    if(busy)return
+    close()
+    armed=false
+    document.querySelectorAll('.flying').forEach(el=>el.remove())
+    table.seek(index)
+    state=current()
+    game(state)
+    view.reset()
+    announce()
+  }
+  const wait=ms=>new Promise(resolve=>setTimeout(resolve,reduced.matches?90:ms))
+  async function act(input){
+    if(busy||!table.action)return
+    const error=table.advance(input)
+    if(error){toast('请点亮起的位置');return}
+    stopVoice()
+    armed=false
+    if(input.type==='finale')document.querySelectorAll('.flying').forEach(el=>el.remove())
+    busy=true
+    box.inert=true
+    document.body.classList.add('learningBusy')
+    try{
+      do{
+        const before=state
+        if(before.game.turn===1)table.advance()
+        const next=current()
+        const g=next.game
+        if(before.game.phase==='roll'&&g.dice.length===2){
+          const s=g.seats[g.turn]
+          await view.throwDice(g.dice,s.id===next.me?'你正在掷骰':s.name+' 正在掷骰',s.color,
+            g.phase==='pirate'?'强盗来袭 · 本次不生产':production(g).length?'即将分发资源':'本次无人收获')
+          await deliver(before,next)
+        }
+        state=next
+        game(next)
+        if(input.type!=='finale')deal(before,next)
+        if(table.automatic){
+          if(table.step===1&&before.game.turn===0)narrate(23)
+          await wait(table.step===1?(voice?1100:720):950)
+        }
+      }while(table.automatic)
+    }finally{
+      busy=false
+      box.inert=false
+      document.body.classList.remove('learningBusy')
+      $('coachBack').disabled=!table.step
+    }
+    announce()
+  }
+  function start(){
+    document.body.dataset.tutorial='true'
+    document.body.append(tools,player)
+    window.addEventListener('pagehide',stopVoice)
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)stopVoice()})
+    // A missed tap must never build elsewhere or open an unrelated menu.
+    document.addEventListener('click',e=>{
+      if($('sheet').open||e.target.closest('#learnBar,#deskLesson'))return
+      if(!busy&&(e.target.closest('#mentor')||focus?.contains(e.target)))return
+      e.preventDefault()
+      e.stopPropagation()
+      if(focus&&!reduced.matches)beam.animate([{filter:'brightness(1)'},{filter:'brightness(1.6)'},{filter:'brightness(1)'}],{duration:375})
+    },true)
+    $('sheet').addEventListener('close',()=>{
+      if(clip>=20&&clip<=22){stopVoice();clip=table.step}
+      geometry=''
+    })
+    requestAnimationFrame(track)
+    const saved=Number(storage.get(key))
+    if(!params.has('intro')&&Number.isInteger(saved)&&saved>0&&saved<table.length){
+      document.body.append(beam,box)
+      seek(saved)
+    }else intro()
+  }
+  function showSpots(){
+    return !table.automatic&&(table.board.phase==='settle'||table.action?.type==='pirate'||armed)
+  }
+  return {start,paint,act,showSpots,preview,narrate}
+}
+
+if(params.has('tutorial')){
+  coach=createCoach()
+  coach.start()
+}else{
+  home()
+  if(params.has('solo')&&!params.has('join'))$('solo').click()
+}
+const code=!coach&&params.get('join')?.toUpperCase()
 if(code&&/^[A-Z2-9]{6}$/.test(code)){
   if(seatToken(code))connect({r:code,arena:'friends'})
   else join(code)

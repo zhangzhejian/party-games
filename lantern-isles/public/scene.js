@@ -521,6 +521,7 @@ export function createScene(canvas,place){
   let prev=-100
   function frame(ms){
     requestAnimationFrame(frame)
+    if(document.body.dataset.study)return
     if(ms-prev<30&&!dirty&&!pops.size)return
     prev=ms
     const t=ms/1000
