@@ -22,7 +22,7 @@ http.on("error", (e) => {
 });
 http.listen(port, async () => { // 不写地址，IPv4 和 IPv6 都能连，.local 地址两种都会用到
   await hub.reload();
-  console.log(`\n168小游戏已启动，共 ${hub.games.size} 款游戏\n  本机：http://localhost${tail}`);
+  console.log(`\nbotplay已启动，共 ${hub.games.size} 款游戏\n  本机：http://localhost${tail}`);
   for (const ip of lanIps()) console.log(`  局域网：http://${ip}${tail}`);
   console.log("");
 });
