@@ -1,0 +1,23 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,"><title>余烬酒馆 · 诈唬牌局</title>
+<link rel="stylesheet" href="./style.css">
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js"}}</script></head>
+<body>
+<canvas></canvas><div id="shade"></div>
+<header><div class="brand">✧ 余烬酒馆<small>EMBER TAVERN</small></div>
+<div id="target"></div>
+<nav><button id="sound">音效开</button><button id="help">玩法</button></nav></header>
+<section id="seats"></section>
+<div id="call" aria-live="polite"></div>
+<footer><div id="me"></div><div id="hand"></div>
+<div class="actions"><button id="play"></button><button id="doubt">质疑上家</button></div></footer>
+<dialog id="rules"><h2>诈唬牌局</h2>
+<p>每人只有一条命。命中立即出局，最后存活的酒客获胜。</p>
+<p><b>暗出牌</b>　每轮每人拿 5 张。选 1–3 张扣下，宣称全是顶部的目标牌。可以说谎。Joker（小丑牌）能充当任何目标。</p>
+<p><b>质疑</b>　轮到你时，可以翻看上家刚出的牌。只要有一张不符，上家开枪。全部符合，你开枪。</p>
+<p><b>俄罗斯轮盘</b>　每人有独立的六格转轮，其中一格有弹。输家拿起自己的左轮，对自己开枪。空响就继续，命中立即出局。名字旁是下次命中概率，空响后从 1/6 升到 1/5，依次递增，跨轮保留。第六次必定命中。</p>
+<p>开枪后重新发牌，由开枪者先出，出局则顺延。手牌出完就跳过。只剩一人有牌时，必须质疑。牌堆含A、K、Q各 6 张，Joker 2 张。</p>
+<button id="close">回到牌桌</button></dialog>
+<dialog id="result"></dialog>
+<script type="module" src="./main.js"></script></body></html>
